@@ -1,0 +1,51 @@
+# Seuls les fichiers écrits à la main sont versionnés.
+# Tout le reste se recrée : voir « Reconstruire » dans README.md.
+
+# --- Dépendances et outils ---
+node_modules/
+.outils/
+.expo/
+.gradle/
+.kotlin/
+expo-env.d.ts
+
+# --- Projets natifs (npx expo prebuild) et compilation ---
+/app/android/
+/app/ios/
+/app/modules/**/build/
+/app/dist/
+/app/dist-test/
+*.apk
+*.aab
+*.ipa
+
+# --- Livrables (npm run build:web, gradlew) ---
+/livrables/
+
+# --- Données et médias (npm run donnees) ---
+/donnees/**/
+/donnees/*.json
+/app/src/data/*.json
+/app/src/ui/images.ts
+/app/assets/
+/app/modules/son/android/src/main/res/raw/
+
+# --- Clés et réglages locaux ---
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+.env*
+local.properties
+
+# --- Système, éditeurs, journaux ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+*.tsbuildinfo
+*.part

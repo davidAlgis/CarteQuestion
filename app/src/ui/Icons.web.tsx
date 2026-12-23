@@ -1,0 +1,111 @@
+import Svg, { Circle, Ellipse, G, Line, Path, Rect } from 'react-native-svg';
+import { SIL } from '../data/silhouettes';
+import { C } from '../theme';
+import type { Diff, Entry } from '../types';
+
+export function ModeArt({ m, size = 92 }: { m: Entry; size?: number }) {
+  const ink = { stroke: C.ink, strokeWidth: 3, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      {m === 'drapeau' && <G {...ink}>
+        <Path d="M24 14V90" fill="none" strokeWidth={6} />
+        <Path d="M27 18c14-9 24 7 50-2v36c-26 9-36-7-50 2z" fill={C.paper} /><Path d="M27 18c6-4 11-3 16-1v34c-5-2-10-2-16 1z" fill={C.teal} /><Path d="M61 19c5 0 10-1 16-3v36c-6 2-11 3-16 3z" fill={C.red} />
+      </G>}
+      {m === 'capitale' && <G {...ink}>
+        <Path d="M12 86H88V78H12z" fill={C.shadow} /><Path d="M20 78V52H80V78z" fill={C.paper} /><Path d="M14 52L50 32 86 52z" fill={C.gold} />
+        <Path d="M31 56V76M44 56V76M56 56V76M69 56V76" fill="none" strokeWidth={5} /><Path d="M50 32V12" fill="none" /><Path d="M50 12l16 6-16 6z" fill={C.red} />
+      </G>}
+      {m === 'pays' && <G {...ink}>
+        <Circle cx="50" cy="52" r="36" fill={C.sky} /><Path d="M30 27c10-4 20 0 20 8s-12 7-13 15-9 6-14 1c-6-8-2-19 7-24z" fill={C.green} /><Path d="M60 44c10-5 20-1 24 4 2 10-4 24-14 30-9-2-6-13-11-18s-6-13 1-16z" fill={C.green} />
+        <Path d="M50 60c-9-12-14-18-14-26a14 14 0 0128 0c0 8-5 14-14 26z" fill={C.coral} /><Circle cx="50" cy="34" r="5" fill={C.paper} />
+      </G>}
+      {m === 'fleuve' && <G {...ink}>
+        <Path d="M6 50L30 18 48 42 62 26 94 60V84H6z" fill={C.green} /><Path d="M30 18l9 12-9 5-9-5z" fill={C.paper} />
+        <Path d="M46 44c18 8-14 14 4 22 10 5-4 12-18 20h34c8-8 14-14 2-22-14-7 6-14-8-20z" fill={C.sky} />
+      </G>}
+      {m === 'devise' && <G {...ink}>
+        <Path d="M12 66v12c0 6 11 10 24 10s24-4 24-10V66" fill={C.orange} /><Ellipse cx="36" cy="66" rx="24" ry="10" fill={C.gold} /><Path d="M12 52v12c0 6 11 10 24 10s24-4 24-10V52" fill={C.orange} /><Ellipse cx="36" cy="52" rx="24" ry="10" fill={C.gold} />
+        <Circle cx="64" cy="36" r="23" fill={C.gold} /><Path d="M73 27c-9-7-20-1-20 9s11 16 20 9M48 33h16M48 40h14" fill="none" strokeWidth={4} />
+      </G>}
+      {m === 'dept' && <G {...ink}>
+        <Path d="M46 8L62 20 88 28 82 50 86 72 64 82 44 86 22 78 24 54 8 40 26 32 34 22z" fill={C.paper} /><Path d="M46 8L62 20 58 40 34 40 34 22z" fill={C.teal} /><Path d="M58 40L62 20 88 28 82 50 62 58z" fill={C.gold} /><Path d="M62 58L82 50 86 72 64 82 44 86 46 60z" fill={C.coral} />
+      </G>}
+      {m === 'france' && <G {...ink}>
+        <Path d="M46 8L62 20 88 28 82 50 86 72 64 82 44 86 22 78 24 54 8 40 26 32 34 22z" fill={C.paper} /><Path d="M38 16.500L34 22 26 32 8 40 24 54 22 78 38 83.800z" fill={C.teal} /><Path d="M64 20.600L88 28 82 50 86 72 64 82z" fill={C.red} />
+      </G>}
+      {m === 'pref' && <G {...ink}>
+        <Path d="M50 92C28 66 18 52 18 36a32 32 0 0164 0c0 16-10 30-32 56z" fill={C.coral} /><Path d="M50 17l6 12.500 13.500 1.500-10 9.500 2.800 13.500L50 47.500 37.700 54l2.800-13.500-10-9.500L44 29.500z" fill={C.gold} />
+      </G>}
+      {m === 'sspref' && <G {...ink}>
+        <Path d="M68 90C54 73 47 64 47 53a21 21 0 0142 0c0 11-7 20-21 37z" fill={C.sky} /><Circle cx="68" cy="53" r="7" fill={C.paper} /><Path d="M36 76C19 56 11 45 11 33a25 25 0 0150 0c0 12-8 23-25 43z" fill={C.coral} /><Path d="M36 19l4.500 9 10 1-7.500 7 2 10-9-4.800-9 4.800 2-10-7.500-7 10-1z" fill={C.gold} strokeWidth={2.4} />
+      </G>}
+      {m === 'villefr' && <G {...ink}>
+        <Path d="M6 86V60L22 46 38 60V86z" fill={C.paper} /><Path d="M62 86V56L78 42 94 56V86z" fill={C.sky} /><Path d="M36 86V40H64V86z" fill={C.cream} /><Path d="M34 40L50 10 66 40z" fill={C.coral} /><Circle cx="50" cy="52" r="6" fill={C.gold} /><Path d="M44 86V72a6 6 0 0112 0V86M22 68v6M78 64v6" fill="none" /><Path d="M4 87H96" />
+      </G>}
+      {m === 'alsace' && <G {...ink}>
+        <Path d="M18 88V46H82V88z" fill={C.paper} /><Path d="M8 48L50 10 92 48z" fill={C.coral} /><Path d="M18 66H82M39 46V88M61 46V88M18 66L39 46M82 66L61 46M18 88L39 66M82 88L61 66" fill="none" stroke={C.shadow} strokeWidth={4} /><Path d="M18 88V46H82V88z" fill="none" /><Rect x="43" y="27" width="14" height="13" rx="2" fill={C.gold} />
+      </G>}
+      {m === 'rues' && <G {...ink}>
+        <Rect x="8" y="28" width="84" height="46" rx="5" fill={C.green} /><Rect x="14" y="34" width="72" height="34" rx="2" fill={C.teal} stroke={C.paper} strokeWidth={2.4} /><Path d="M26 47H74M34 58H66" stroke={C.paper} strokeWidth={5} /><Path d="M38 28a12 12 0 0124 0z" fill={C.green} />
+      </G>}
+      {m === 'metro' && <G {...ink}>
+        <Circle cx="50" cy="50" r="40" fill={C.gold} /><Circle cx="50" cy="50" r="31" fill={C.paper} /><Path d="M33 68V33L50 55 67 33V68" fill="none" strokeWidth={8} />
+      </G>}
+      {m === 'usa' && <G {...ink}>
+        <Path d="M50 90C24 78 14 60 16 24c12 4 22 0 34-10 12 10 22 14 34 10 2 36-8 54-34 66z" fill={C.paper} /><Path d="M16 24c12 4 22 0 34-10 12 10 22 14 34 10l0 18H16z" fill={C.teal} /><Path d="M34 44V79M50 44V89M66 44V79" fill="none" stroke={C.red} strokeWidth={6} /><Path d="M16 42H84" /><Path d="M50 20l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill={C.gold} strokeWidth={2} />
+      </G>}
+      {m === 'mix' && <G {...ink}>
+        <Path d="M12 12H48V24c10-6 16 14 0 10V48H36c6-10-14-16-10 0H12z" fill={C.coral} /><Path d="M48 12H88V48H76c6 10-14 16-10 0H48V34c16 4 10-16 0-10z" fill={C.gold} /><Path d="M12 48H26c-4-16 16-10 10 0H48V62c-10-6-16 14 0 10V88H12z" fill={C.green} /><Path d="M48 48H66c-4 16 16 10 10 0H88V88H48V72c-16 4-10-16 0-10z" fill={C.sky} />
+      </G>}
+      {m === 'ville' && <G {...ink}>
+        <Rect x="12" y="44" width="22" height="42" rx="2" fill={C.coral} /><Rect x="34" y="16" width="28" height="70" rx="2" fill={C.paper} /><Rect x="62" y="36" width="26" height="50" rx="2" fill={C.sky} />
+        <Path d="M42 28v5M53 28v5M42 43v5M53 43v5M42 58v5M53 58v5M20 54v5M20 68v5M70 48v5M80 48v5M70 64v5M80 64v5" stroke={C.gold} strokeWidth={5} /><Path d="M6 87H94" />
+      </G>}
+    </Svg>
+  );
+}
+
+export function RegionArt({ id, w, h }: { id: string; w: number; h: number }) {
+  const s = SIL[id];
+  const m = 5;
+  return (
+    <Svg width={w} height={h} viewBox={`${-m} ${-m} ${s.w + 2 * m} ${s.h + 2 * m}`} preserveAspectRatio="xMidYMid meet">
+      <Path d={s.off} fill={C.paper} opacity={0.55} /><Path d={s.on} fill={C.orange} stroke={C.ink} strokeWidth={id === 'monde' || id === 'mx-tout' ? 0.25 : id === 'fr-metro' || id === 'mx-europe' ? 0.4 : 0.6} strokeLinejoin="round" />
+      {s.pts.map(([x, y], i) => <Circle key={i} cx={x} cy={y} r={2.4} fill={C.orange} stroke={C.ink} strokeWidth={0.7} />)}
+    </Svg>
+  );
+}
+
+export function DiffArt({ d, size = 70 }: { d: Diff; size?: number }) {
+  const ink = { stroke: C.ink, strokeWidth: 3, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100"><G {...ink}>
+      {d === 'facile' && <><Path d="M10 84c10-26 70-26 80 0z" fill={C.green} /><Path d="M50 64V40" fill="none" /><Path d="M50 46c-4-16-18-18-26-16 1 12 12 20 26 16zM50 40c2-16 16-20 26-18 0 12-10 20-26 18z" fill={C.tea} /></>}
+      {d === 'normal' && <><Path d="M8 84L42 34 60 60 68 50 92 84z" fill={C.gold} /><Path d="M42 34V14" fill="none" /><Path d="M42 14l16 6-16 6z" fill={C.red} /></>}
+      {d === 'difficile' && <><Path d="M6 86L36 40 50 58 66 14 94 86z" fill={C.coral} /><Path d="M66 14l11 28-8 6-6-6-7 3z" fill={C.paper} /><Path d="M14 22c5-8 16-7 18 1 8-1 9 10 1 10H14c-8 0-8-10 0-11z" fill={C.sky} /></>}
+      {d === 'souverainete' && <><Path d="M14 30l22-10 28 10 22-10v52L64 84 36 72 14 82z" fill={C.paper} /><Path d="M36 20v52M64 30v54" fill="none" strokeDasharray="1 9" strokeWidth={5} stroke={C.red} /><Path d="M42 44c0-12 18-12 18 0 0 8-9 7-9 15M51 69v1" fill="none" strokeWidth={6} /></>}
+    </G></Svg>
+  );
+}
+
+export type Glyph = 'back' | 'close' | 'sound' | 'mute' | 'next' | 'star' | 'check' | 'cross' | 'clock' | 'lock' | 'plus' | 'minus' | 'home';
+export function Icon({ g, size = 24, color = C.ink }: { g: Glyph; size?: number; color?: string }) {
+  const p = { stroke: color, strokeWidth: 2.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {g === 'back' && <Path {...p} d="M15 5l-7 7 7 7" />}
+      {g === 'next' && <Path {...p} d="M9 5l7 7-7 7" />}
+      {(g === 'close' || g === 'cross') && <Path {...p} d="M6 6l12 12M18 6L6 18" />}
+      {g === 'check' && <Path {...p} d="M5 13l5 5L19 7" />}
+      {(g === 'sound' || g === 'mute') && <Path {...p} fill={color} d="M4 10v4h3l5 4V6L7 10z" />}
+      {g === 'sound' && <Path {...p} d="M16 9c1.6 1.8 1.6 4.2 0 6M18.6 6.6c3 3 3 7.800 0 10.800" />}
+      {g === 'mute' && <Path {...p} d="M16 10l5 5M21 10l-5 5" />}
+      {g === 'star' && <Path d="M12 2.600l2.900 6 6.500.900-4.700 4.600 1.100 6.500L12 17.500l-5.800 3.100 1.100-6.500L2.600 9.500l6.500-.900z" fill={color} />}
+      {g === 'clock' && <><Circle cx="12" cy="12" r="8.500" {...p} /><Path {...p} d="M12 7.500V12l3 2" /></>}
+      {g === 'lock' && <><Rect x="5" y="11" width="14" height="9" rx="2.500" fill={color} /><Path {...p} d="M8 11V8a4 4 0 018 0v3" /></>}
+      {g === 'plus' && <Path {...p} d="M12 5v14M5 12h14" />}
+      {g === 'minus' && <Line {...p} x1="5" y1="12" x2="19" y2="12" />}
+      {g === 'home' && <Path {...p} d="M4 11l8-7 8 7v8.500H4z" />}
+    </Svg>
+  );
+}

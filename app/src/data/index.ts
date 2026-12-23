@@ -1,0 +1,31 @@
+import type { FeatureCollection } from 'geojson';
+import type { Adm, City, Country, Currency, Region, River, Sov, Mode, Spot, Zone } from '../types';
+const g = require('./game.json');
+export const REGIONS: Region[] = g.regions;
+export const COUNTRIES: Country[] = g.countries;
+export const CURRENCIES: Currency[] = g.currencies;
+export const RIVERS: River[] = g.rivers;
+export const CITIES: City[] = g.cities;
+export const SOVS: Sov[] = g.sovs;
+export const country = new Map(COUNTRIES.map((c) => [c.id, c]));
+export const currency = new Map(CURRENCIES.map((c) => [c.id, c]));
+const d = require('./divisions.json');
+export const ADM: Adm[] = d.adm;
+const f = require('./france.json');
+export const SPOTS: Record<string, Spot> = f.spots;
+/** Lieux de chaque sous-mode France, du plus connu au moins connu : [identifiant, rareté]. */
+export const LISTS: Partial<Record<Mode, [string, number][]>> = f.lists;
+export const OVERSEAS: Record<string, Region['b']> = f.boxes;
+export const ZONES: Zone[] = [...d.zones, ...f.zones];
+/** Cadrage de chaque pays découpé, utilisé quand une partie mélange plusieurs pays. */
+export const BOXES: Record<Adm['g'], Region['b']> = d.boxes;
+export const region = new Map<string, Region>([...REGIONS, ...ZONES].map((r) => [r.id, r]));
+const own = new Map<Mode, Zone[]>();
+for (const z of ZONES) own.set(z.mode, [...(own.get(z.mode) ?? []), z]);
+/** Zones proposées pour un mode : les régions du monde, ou le découpage propre au mode. */
+export const zonesOf = (m: Mode): Region[] => own.get(m) ?? REGIONS;
+export const FLAGS: Record<string, string> = require('./flags.json');
+/** Cartes en texte GeoJSON : transmises telles quelles à MapLibre, décodées une seule fois pour savoir ce qu'on touche. */
+export const GEOTXT: { monde: string; contestes: string; fleuves: string; divisions: string; alsace: string; paris: string; trame: string; rues: string; metro: string } = require('./cartes.json');
+const parsed: Partial<Record<keyof typeof GEOTXT, FeatureCollection>> = {};
+export const geo = (k: keyof typeof GEOTXT): FeatureCollection => (parsed[k] ??= JSON.parse(GEOTXT[k]));

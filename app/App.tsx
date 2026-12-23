@@ -1,0 +1,67 @@
+import { useFonts } from 'expo-font';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useMemo, useState } from 'react';
+import { BackHandler, useWindowDimensions, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppCtx, type Ctx, type Route } from './src/app-context';
+import { STR } from './src/i18n';
+import { FRANCE } from './src/logic/game';
+import { France, Levels, Menu, Regions } from './src/screens/Browse';
+import { Play } from './src/screens/Play';
+import { Result } from './src/screens/Result';
+import { setSound } from './src/sound';
+import { beats, bestKey, load, save, type Saved } from './src/store';
+import { C, isWeb } from './src/theme';
+import type { Lang } from './src/types';
+
+const FONTS = {
+  Fredoka_500Medium: require('./assets/fonts/Fredoka_500Medium.ttf'),
+  Fredoka_600SemiBold: require('./assets/fonts/Fredoka_600SemiBold.ttf'),
+  Nunito_600SemiBold: require('./assets/fonts/Nunito_600SemiBold.ttf'),
+  Nunito_800ExtraBold: require('./assets/fonts/Nunito_800ExtraBold.ttf'),
+};
+
+const deviceLang = (): Lang => { try { return Intl.DateTimeFormat().resolvedOptions().locale.startsWith('fr') ? 'fr' : 'en'; } catch { return 'fr'; } };
+
+export default function App() {
+  // Sur le web, les polices sont intégrées à la page HTML.
+  const [ok, err] = useFonts(isWeb ? {} : FONTS);
+  const [saved, setSaved] = useState<Saved | null>(null);
+  const [route, setRoute] = useState<Route>({ s: 'menu' });
+  const { width: w, height: h } = useWindowDimensions();
+  useEffect(() => { void load().then((s) => { setSound(s.sound); setSaved(s); }); }, []);
+  useEffect(() => {
+    const b = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (route.s === 'menu') return false;
+      if (route.s === 'game') return false; // géré par l'écran de jeu, appelé ensuite
+      setRoute(route.s === 'diff' ? FRANCE.includes(route.mode) ? { s: 'france' } : { s: 'region', mode: route.mode } : route.s === 'result' ? { s: 'diff', mode: route.mode, reg: route.reg } : { s: 'menu' });
+      return true;
+    });
+    return () => b.remove();
+  }, [route]);
+  const ctx = useMemo<Ctx | null>(() => {
+    if (!saved) return null;
+    const lang = saved.lang ?? deviceLang();
+    const update = (p: Partial<Saved>) => { const n = { ...saved, ...p }; setSound(n.sound); setSaved(n); save(n); };
+    const go = (r: Route) => {
+      if (r.s === 'result') {
+        // Une partie menée jusqu'au bout compte comme terminée, quel que soit le score.
+        const k = bestKey(r.mode, r.reg, r.diff), record = r.res.good > 0 && beats(r.res, saved.best[k]);
+        update({ done: { ...saved.done, [k]: 1 }, ...(record && { best: { ...saved.best, [k]: r.res } }) });
+        r = { ...r, record };
+      }
+      setRoute(r);
+    };
+    return { lang, t: STR[lang], saved, update, go, w, h };
+  }, [saved, w, h]);
+  if (!ctx || (!ok && !err)) return <View style={{ flex: 1, backgroundColor: C.cream }} />;
+  return (
+    <SafeAreaProvider>
+      <AppCtx.Provider value={ctx}>
+        <StatusBar style="dark" />
+        {route.s === 'menu' ? <Menu /> : route.s === 'france' ? <France /> : route.s === 'region' ? <Regions mode={route.mode} /> : route.s === 'diff' ? <Levels mode={route.mode} reg={route.reg} />
+          : route.s === 'game' ? <Play key={route.n} mode={route.mode} reg={route.reg} diff={route.diff} /> : <Result r={route} />}
+      </AppCtx.Provider>
+    </SafeAreaProvider>
+  );
+}

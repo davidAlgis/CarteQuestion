@@ -1,0 +1,65 @@
+{
+  "name": "cartequestion",
+  "version": "1.2.0",
+  "main": "index.ts",
+  "dependencies": {
+    "@expo-google-fonts/fredoka": "^0.4.1",
+    "@expo-google-fonts/nunito": "^0.4.2",
+    "@expo/metro-runtime": "~58.0.19",
+    "@maplibre/maplibre-react-native": "^11.5.2",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "expo": "~58.1.5",
+    "expo-asset": "~58.0.21",
+    "expo-audio": "~58.0.12",
+    "expo-build-properties": "~58.0.12",
+    "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
+    "expo-splash-screen": "~58.0.16",
+    "expo-status-bar": "~58.0.6",
+    "expo-system-ui": "~58.0.7",
+    "maplibre-gl": "^5.24.2",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "@types/react": "~19.3.0",
+    "esbuild": "^0.28.2",
+    "flag-icons": "^7.9.0",
+    "mapshaper": "^0.8.26",
+    "sharp": "^0.35.6",
+    "subset-font": "^2.10.0",
+    "typescript": "~6.0.3",
+    "world-countries": "^5.1.0"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
+    "test": "esbuild tests/jeu.test.ts --bundle --platform=node --alias:react-native=./tests/rn-stub.ts --outfile=dist-test/t.cjs --log-level=error && node --test dist-test/t.cjs",
+    "build:web": "expo export -p web && node outils/html-unique.mjs",
+    "donnees": "node ../donnees/tout.mjs",
+    "optimiser": "node outils/optimiser.mjs"
+  },
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "android": {
+        "exclude": [
+          "expo-audio",
+          "expo-file-system",
+          "expo-keep-awake",
+          "@expo/dom-webview",
+          "@expo/log-box",
+          "expo-system-ui"
+        ]
+      }
+    }
+  }
+}
