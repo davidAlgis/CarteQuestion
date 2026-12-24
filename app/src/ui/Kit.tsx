@@ -3,7 +3,8 @@ import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, type StyleP
 import { FLAGS } from '../data';
 import { buzz } from '../haptics';
 import { play } from '../sound';
-import type { Progress } from '../logic/progress';
+import { useApp } from '../app-context';
+import { percent, type Progress } from '../logic/progress';
 import { C, F, isWeb } from '../theme';
 import { Icon } from './Icons';
 
@@ -77,9 +78,23 @@ export function Flag({ id, h }: { id: string; h: number }) {
   return <View style={{ borderRadius: 7, overflow: 'hidden', borderWidth: 1.5, borderColor: C.ink, alignSelf: 'center' }}><Image source={{ uri: 'data:image/webp;base64,' + FLAGS[id] }} fadeDuration={0} style={{ height: h, width: h * 1.5 }} resizeMode="stretch" /></View>;
 }
 
-/** Pastille « terminées / total ». */
+/** Médaille d'un niveau : 0 = aucune, puis bronze, argent, or. */
+export function Medal({ k, size = 36 }: { k: number; size?: number }) {
+  const { t } = useApp();
+  return (
+    <View accessibilityLabel={t.medals[k]} style={{ width: size, height: size, borderRadius: size, borderWidth: 2.5, borderColor: k ? C.ink : '#D9CBB3', backgroundColor: [C.paper, '#D9955B', '#CBD5DC', C.gold][k], alignItems: 'center', justifyContent: 'center' }}>
+      <Icon g="star" size={size * 0.58} color={k ? C.paper : '#E9DCC8'} />
+    </View>
+  );
+}
+export const Bar = ({ p }: { p: Progress }) => (
+  <View style={{ height: 10, borderRadius: 5, backgroundColor: '#EFE2CE', overflow: 'hidden' }}><View style={{ height: 10, borderRadius: 5, backgroundColor: C.green, width: `${p.done ? Math.max(2, (100 * p.done) / p.total) : 0}%` }} /></View>
+);
+
+/** Pastille « trouvés / total ». */
 export function Badge({ p, pct, label, style }: { p: Progress; pct?: boolean; label: string; style?: StyleProp<ViewStyle> }) {
-  const all = p.done === p.total, txt = pct ? `${Math.floor((100 * p.done) / p.total)}\u00a0%` : `${p.done}/${p.total}`;
+  const { lang } = useApp();
+  const all = p.done === p.total, txt = pct ? percent(p, lang) : `${p.done}/${p.total}`;
   return (
     <View accessibilityLabel={`${txt} ${label}`} style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 11, paddingHorizontal: 8, height: 22, backgroundColor: all ? C.tea : p.done ? '#FFE3A1' : C.cream }, style]}>
       {all ? <Icon g="check" size={14} /> : null}<T style={{ fontFamily: F.bold, fontSize: 13, lineHeight: 18 }}>{txt}</T>

@@ -40,17 +40,19 @@ Les données viennent de services vivants (Wikidata, INSEE, Ville de Paris…) :
 ## Règles
 | Niveau | Questions | Lieux |
 |---|---|---|
-| Facile | 10 | les plus connus |
-| Normal | 25 | on creuse un peu |
-| Difficile | jusqu'à 50 | tous, en favorisant les plus rares |
+| Facile | 10 | 80 % de lieux connus, 20 % de moyens |
+| Normal | 25 | 35 % connus, 45 % moyens, 20 % rares |
+| Difficile | 50 | 10 % connus, 35 % moyens, 55 % rares |
 | Souveraineté (mode Pays seulement) | 36 | lieux contestés ou non reconnus |
 
 20 secondes par question. Une première touche met le lieu en surbrillance, une seconde sur le même lieu valide ; un lieu choisi mais non validé à la fin du temps compte comme une erreur.
 Chaque mode se joue sur une seule carte : on choisit le mode, puis le niveau.
 Le bouton pause arrête le chrono et cache la carte.
-Le menu principal affiche le pourcentage de niveaux terminés, quel que soit le score.
+Chaque lieu trouvé entre dans la collection du mode, même si la partie est abandonnée. Le menu affiche la part de lieux trouvés, et « Ma collection » les montre sur la carte. Les lieux contestés n'en font pas partie.
+Une partie vise 60 % de lieux jamais posés, 25 % de lieux ratés et 15 % de révision. Elle évite de concentrer les questions sur un continent ou un pays.
+Chaque niveau donne une médaille selon le meilleur score : bronze à 50 %, argent à 75 %, or à 90 %.
 Le score est le nombre de bonnes réponses. Un bonus séparé tient compte de la rareté (×1 à ×3) et de la rapidité (×0,5 à ×1).
-La notoriété vient des consultations de Wikipédia (QRank), tempérées par la population pour les pays.
+La notoriété vient des consultations de Wikipédia (QRank), tempérées par la population pour les pays et les villes, par la longueur pour les fleuves.
 
 ## Choix à connaître
 - Pays : les 193 membres de l'ONU, le Vatican et la Palestine. Kosovo et Taïwan sont dans « Souveraineté ».

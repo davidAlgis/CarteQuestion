@@ -3,15 +3,16 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../app-context';
 import { zonesOf } from '../data';
-import { clock } from '../i18n';
+import { clock, num } from '../i18n';
 import { FRANCE, levelsOf, MENU, questionCount } from '../logic/game';
 import { progress } from '../logic/progress';
+import { medalOf } from '../logic/collection';
 import { warm } from '../map/spec';
 import { bestKey } from '../store';
 import { C } from '../theme';
 import type { Diff, Entry, Mode } from '../types';
 import { DiffArt, Icon, ModeArt } from '../ui/Icons';
-import { Badge, Pop, Press, st, T } from '../ui/Kit';
+import { Badge, Bar, Medal, Pop, Press, st, T } from '../ui/Kit';
 
 const MAX = 940;
 
@@ -43,7 +44,7 @@ function useGrid(target: number, min = 2, gap = 14) {
 function Tiles({ list, pct }: { list: Entry[]; pct?: boolean }) {
   const { t, saved, go } = useApp();
   const g = useGrid(260);
-  const prog = useMemo(() => list.map((m) => progress(saved.done, m)), [saved.done, list]);
+  const prog = useMemo(() => list.map((m) => progress(saved.col, m)), [saved.col, list]);
   return (
     <View style={[s.grid, { gap: g.gap }]}>
       {list.map((m, i) => (
@@ -79,7 +80,8 @@ export function Menu() {
 }
 
 export function Levels({ mode, reg }: { mode: Mode; reg: string }) {
-  const { t, go, saved } = useApp();
+  const { t, lang, go, saved } = useApp();
+  const p = progress(saved.col, mode);
   // Prépare la carte pendant que le joueur choisit son niveau.
   useEffect(() => { const id = setTimeout(warm, 500); return () => clearTimeout(id); }, []);
   const tint: Record<Diff, string> = { facile: C.tea, normal: '#FFE3A1', difficile: '#FFD0C7', souverainete: '#CFE7F3' };
@@ -91,18 +93,28 @@ export function Levels({ mode, reg }: { mode: Mode; reg: string }) {
           const n = questionCount(mode, reg, d), b = saved.best[bestKey(mode, reg, d)];
           return (
             <Pop key={d} i={i}>
-              <Press label={t.diffs[d]} disabled={!n} color={tint[d]} onPress={() => go({ s: 'game', mode, reg, diff: d, n: Date.now() })} inner={{ flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14 }}>
+              <Press label={t.diffs[d]} color={tint[d]} onPress={() => go({ s: 'game', mode, reg, diff: d, n: Date.now() })} inner={{ flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14 }}>
                 <DiffArt d={d} />
                 <View style={{ flex: 1 }}>
                   <T style={[st.h2, { fontSize: 21 }]} lines={1} fit>{t.diffs[d]}</T><T style={{ color: C.ink }}>{t.diffTxt[d]}</T>
-                  <T style={{ color: C.slate, fontSize: 13, marginTop: 2 }}>{n ? `${n} ${t.questions}` : t.soon}{b ? `  ·  ${t.best} ${b.good}/${b.total} (${clock(b.time)})` : ''}</T>
+                  <T style={{ color: C.slate, fontSize: 13, marginTop: 2 }}>{`${n} ${t.questions}`}{b ? `  ·  ${t.best} ${b.good}/${b.total} (${clock(b.time)})` : ''}</T>
                 </View>
-                {n ? <Badge p={progress(saved.done, mode, reg, d)} label={t.finished} style={{ backgroundColor: C.paper }} /> : null}
-                <Icon g={n ? 'next' : 'lock'} />
+                <Medal k={medalOf(b)} />
+                <Icon g="next" />
               </Press>
             </Pop>
           );
         })}
+        <Pop i={levelsOf(mode).length}>
+          <Press label={t.collection} onPress={() => go({ s: 'col', mode, reg })} inner={{ flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14 }}>
+            <ModeArt m={mode} size={70} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <T style={[st.h2, { fontSize: 21 }]} lines={1} fit>{t.collection}</T>
+              <Bar p={p} /><T style={{ color: C.slate, fontSize: 13 }}>{`${num(p.done, lang)} / ${num(p.total, lang)} ${t.finished}`}</T>
+            </View>
+            <Icon g="next" />
+          </Press>
+        </Pop>
       </View>
     </Page>
   );

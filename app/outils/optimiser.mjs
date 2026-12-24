@@ -10,7 +10,7 @@ w('src/data/flags.json',JSON.stringify(fw));
 // nombre de questions de chaque partie
 const bun=async(code,o={})=>{const f=p('dist-test/opt.cjs');await build({stdin:{contents:code,resolveDir:R,loader:'tsx'},bundle:true,platform:'node',outfile:f,logLevel:'error',jsx:'automatic',...o});delete req.cache[f];return req(f)};
 const stub={'react-native':p('tests/rn-stub.ts')};
-const n=await bun(`import {computeCount,MODES,DIFFS} from './src/logic/game';import {zonesOf} from './src/data';export const N=Object.fromEntries(MODES.map(m=>[m,Object.fromEntries(zonesOf(m).map(r=>[r.id,DIFFS.map(d=>computeCount(m,r.id,d))]))]))`,{alias:stub});
+const n=await bun(`import {computeCount,computePlaces,MODES,DIFFS} from './src/logic/game';import {zonesOf} from './src/data';export const N=Object.fromEntries(MODES.map(m=>[m,Object.fromEntries(zonesOf(m).map(r=>[r.id,[...DIFFS.map(d=>computeCount(m,r.id,d)),computePlaces(m,r.id)]]))]))`,{alias:stub});
 w('src/data/nombres.json',JSON.stringify(n.N));
 // dessins : les mêmes composants SVG que le web, rendus en images
 fs.writeFileSync(p('dist-test/svg.tsx'),`import React from 'react';const t=(n:string)=>(q:any)=>React.createElement(n,n==='svg'?{xmlns:'http://www.w3.org/2000/svg',...q}:q);export default t('svg');export const Circle=t('circle'),Ellipse=t('ellipse'),G=t('g'),Line=t('line'),Path=t('path'),Rect=t('rect');`);

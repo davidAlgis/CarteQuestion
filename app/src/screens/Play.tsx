@@ -5,6 +5,7 @@ import { useApp } from '../app-context';
 import { region } from '../data';
 import { buzz } from '../haptics';
 import { details, nameOf, pointOf } from '../logic/answer';
+import { isFound, learn } from '../logic/collection';
 import { buildGame, SECONDS, summary, type Outcome } from '../logic/game';
 import { fit, near, px, type View as MView } from '../logic/geo';
 import MapView from '../map/MapView';
@@ -18,9 +19,9 @@ type Answer = { ok: boolean; hit: string | null; right: string };
 const SHOW = { good: 4.5, bad: 7 };
 
 export function Play({ mode, reg, diff }: { mode: Mode; reg: string; diff: Diff }) {
-  const { t, lang, w, h, go } = useApp();
+  const { t, lang, w, h, go, saved, update } = useApp();
   const ins = useSafeAreaInsets();
-  const game = useMemo(() => buildGame(mode, reg, diff), []);
+  const game = useMemo(() => buildGame(mode, reg, diff, saved.col[mode]), []);
   const land = useMemo(() => (game.kind === 'adm' ? [] : region.get(reg)!.m), [reg]);
   const pad = { t: ins.top + 78, b: ins.bottom + 170, s: 14 };
 
@@ -58,9 +59,16 @@ export function Play({ mode, reg, diff }: { mode: Mode; reg: string; diff: Diff 
 
   const late = useCallback(() => answer(null), [answer]);
 
+  const seen = () => out.current.map((o, k): [string, boolean] => [game.questions[k].id, o.ok]);
+  /** Une partie abandonnée n'a pas de score, mais les lieux trouvés restent acquis. */
+  const leave = () => {
+    if (diff !== 'souverainete' && out.current.length) update({ col: { ...saved.col, [mode]: learn(saved.col[mode], seen()).mem } });
+    go({ s: 'diff', mode, reg });
+  };
+
   const next = useCallback(() => {
     if (i + 1 < game.questions.length) { used.current = 0; setSel(null); setAns(null); setFocus(null); setI(i + 1); return; }
-    go({ s: 'result', mode, reg, diff, res: summary(out.current), record: false,
+    go({ s: 'result', mode, reg, diff, res: summary(out.current), record: false, seen: seen(), fresh: 0,
       missed: game.questions.filter((_, k) => !out.current[k].ok).map((x) => ({ id: x.id, label: x.label[lang], answer: x.answers.slice(0, 3).map((a) => nameOf(game.kind, a, lang)).join(', ') })) });
   }, [i, game, lang]);
 
@@ -110,7 +118,7 @@ export function Play({ mode, reg, diff }: { mode: Mode; reg: string; diff: Diff 
         <Jolt k={ans && !ans.ok ? i + 1 : 0} kind="shake" style={{ width: '100%', maxWidth: 560 }}>
           <Confetti k={ans?.ok ? i + 1 : 0} />
           <Pop key={i + (ans ? 'a' : 'q')} from={ans ? 10 : 40}>
-            {ans ? <Reveal ans={ans} game={game} q={q} run={!halt} onNext={next} /> : (
+            {ans ? <Reveal ans={ans} game={game} q={q} run={!halt} fresh={ans.ok && diff !== 'souverainete' && !isFound(saved.col[mode], q.id)} onNext={next} /> : (
               <View style={s.card}>
                 {sel ? <Jolt k={1} kind="bump" key={sel}><T style={{ textAlign: 'center', fontFamily: F.mid, fontSize: 15 }}>{t.confirm}</T></Jolt> : <T style={[st.soft, { textAlign: 'center', fontSize: 15 }]}>{q.g ? t.askAdm[q.g] : t.ask[mode]}</T>}
                 <View style={{ minHeight: 62, justifyContent: 'center', marginVertical: 4 }}>
@@ -128,7 +136,7 @@ export function Play({ mode, reg, diff }: { mode: Mode; reg: string; diff: Diff 
           <View style={[s.card, { padding: 22, gap: 8 }]}>
             <T style={[st.h2, { textAlign: 'center' }]}>{halt === 'quit' ? t.quit : t.paused}</T><T style={[st.soft, { textAlign: 'center', marginBottom: 10 }]}>{halt === 'quit' ? t.quitTxt : t.pausedTxt}</T>
             <Press label={t.stay} color={C.gold} edge={C.orange} onPress={() => setHalt(null)} inner={s.btn}><T style={st.h3}>{t.stay}</T></Press>
-            <Press label={t.leave} onPress={() => (halt === 'quit' ? go({ s: 'diff', mode, reg }) : setHalt('quit'))} inner={s.btn}><T style={st.h3}>{t.leave}</T></Press>
+            <Press label={t.leave} onPress={() => (halt === 'quit' ? leave() : setHalt('quit'))} inner={s.btn}><T style={st.h3}>{t.leave}</T></Press>
           </View>
         </Pop></View>
       ) : null}
@@ -181,7 +189,7 @@ function TimeBar({ run, used, onEnd }: { run: boolean; used: RefObject<number>; 
   );
 }
 
-function Reveal({ ans, game, q, run, onNext }: { run: boolean; ans: Answer; game: ReturnType<typeof buildGame>; q: ReturnType<typeof buildGame>['questions'][0]; onNext: () => void }) {
+function Reveal({ ans, game, q, run, fresh, onNext }: { run: boolean; fresh: boolean; ans: Answer; game: ReturnType<typeof buildGame>; q: ReturnType<typeof buildGame>['questions'][0]; onNext: () => void }) {
   const { t, lang } = useApp();
   const d = details(game, q, lang);
   const same = game.mode === 'pays' || game.mode === 'drapeau' || game.kind === 'river' || game.kind === 'city' || game.kind === 'adm' || game.kind === 'spot' || game.kind === 'street';
@@ -191,7 +199,7 @@ function Reveal({ ans, game, q, run, onNext }: { run: boolean; ans: Answer; game
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: ans.ok ? C.green : C.red, alignItems: 'center', justifyContent: 'center' }}><Icon g={ans.ok ? 'check' : 'cross'} color={C.paper} /></View>
         <View style={{ flex: 1 }}>
-          <T style={{ color: ans.ok ? C.fern : C.red, fontFamily: F.mid }} lines={1}>{ans.ok ? t.good : ans.hit ? `${t.bad} ${t.youHit} : ${nameOf(game.kind, ans.hit, lang)}` : t.late}</T>
+          <T style={{ color: ans.ok ? C.fern : C.red, fontFamily: F.mid }} lines={1}>{ans.ok ? (fresh ? t.goodNew : t.good) : ans.hit ? `${t.bad} ${t.youHit} : ${nameOf(game.kind, ans.hit, lang)}` : t.late}</T>
           <T style={{ fontFamily: F.title, fontSize: 20 }} lines={2}>{main}</T>
         </View>
         {d.flag ? <Flag id={d.flag} h={36} /> : null}

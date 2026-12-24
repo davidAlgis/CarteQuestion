@@ -89,20 +89,22 @@ export function scene(game: Game, land: string[]) {
   if (pts.length) sources.dots = dots(pts);
 
   const line = kind === 'river' || kind === 'street', poly = kind === 'poly', town = kind === 'city' || (kind === 'spot' && mode !== 'metro'), on = isIn(land), off = hide.length ? ['!', isIn(hide)] : ['!', on];
+  // Vue « collection » : les lieux trouvés passent en vert, sans source supplémentaire.
+  const got = game.found ? isIn(game.found) : null, lit = <X,>(yes: X, no: X): any => (got ? ['case', got, yes, no] : no);
   const dim = mix(C.sky, C.shadow, 0.38), round = { 'line-cap': 'round', 'line-join': 'round' };
   const L: LayerDef[] = [
     { id: 'off', source: 'world', type: 'fill', filter: off, paint: { 'fill-color': dim, 'fill-antialias': false } },
     { id: 'offl', source: 'world', type: 'line', filter: off, paint: { 'line-color': mix(dim, C.paper, 0.35), 'line-width': 0.6 } },
-    { id: 'on', source: 'world', type: 'fill', filter: on, paint: { 'fill-color': C.cream, 'fill-antialias': false } },
+    { id: 'on', source: 'world', type: 'fill', filter: on, paint: { 'fill-color': poly ? lit(C.green, C.cream) : C.cream, 'fill-antialias': false } },
     { id: 'onl', source: 'world', type: 'line', filter: on, paint: { 'line-color': mix(C.cream, poly ? C.ink : C.shadow, 0.75), 'line-width': poly ? 0.9 : 0.6 } },
   ];
   if (spot) {
     const frd = ['==', ['get', 'g'], 'FRD'], is = (x: string) => ['==', ['get', 't'], x];
-    const lit = mode === 'metro' ? ['FR-75', 'FR-77', 'FR-78', 'FR-91', 'FR-92', 'FR-93', 'FR-94', 'FR-95'] : (region.get(game.region) as Zone).land ?? [];
-    const own = mode === 'alsace' ? ['FR-67', 'FR-68'] : [], bright = isIn(lit);
+    const near = mode === 'metro' ? ['FR-75', 'FR-77', 'FR-78', 'FR-91', 'FR-92', 'FR-93', 'FR-94', 'FR-95'] : (region.get(game.region) as Zone).land ?? [];
+    const own = mode === 'alsace' ? ['FR-67', 'FR-68'] : [], bright = isIn(near);
     L.push(
-      { id: 'fo', source: 'adm', type: 'fill', filter: ['all', frd, ['!', isIn([...lit, ...own])]], paint: { 'fill-color': dim, 'fill-antialias': false } },
-      { id: 'fol', source: 'adm', type: 'line', filter: ['all', frd, ['!', isIn([...lit, ...own])]], paint: { 'line-color': mix(dim, C.paper, 0.35), 'line-width': 0.6 } },
+      { id: 'fo', source: 'adm', type: 'fill', filter: ['all', frd, ['!', isIn([...near, ...own])]], paint: { 'fill-color': dim, 'fill-antialias': false } },
+      { id: 'fol', source: 'adm', type: 'line', filter: ['all', frd, ['!', isIn([...near, ...own])]], paint: { 'line-color': mix(dim, C.paper, 0.35), 'line-width': 0.6 } },
       { id: 'fi', source: 'adm', type: 'fill', filter: ['all', frd, bright], paint: { 'fill-color': mode === 'metro' ? mix(C.cream, C.shadow, 0.16) : C.cream, 'fill-antialias': false } },
       { id: 'fil', source: 'adm', type: 'line', filter: ['all', frd, bright], paint: { 'line-color': mix(C.cream, C.shadow, 0.75), 'line-width': 0.8 } });
     if (sources.base) L.push(
@@ -118,8 +120,9 @@ export function scene(game: Game, land: string[]) {
     L.push(
       { id: 'admo', source: 'adm', type: 'fill', filter: ['all', shown, ['!', play]], paint: { 'fill-color': dim, 'fill-antialias': false } },
       { id: 'admol', source: 'adm', type: 'line', filter: ['all', shown, ['!', play]], paint: { 'line-color': mix(dim, C.paper, 0.35), 'line-width': 0.6 } },
-      { id: 'adm', source: 'adm', type: 'fill', filter: thin, paint: { 'fill-color': C.cream, 'fill-antialias': false } },
+      { id: 'adm', source: 'adm', type: 'fill', filter: thin, paint: { 'fill-color': lit(C.green, C.cream), 'fill-antialias': false } },
       { id: 'adml', source: 'adm', type: 'line', filter: thin, paint: { 'line-color': mix(C.cream, C.ink, both ? 0.6 : 0.75), 'line-width': 0.9 } });
+    if (both && got) L.push({ id: 'admf', source: 'adm', type: 'fill', filter: ['all', ['==', ['get', 'g'], 'FRR'], got], paint: { 'fill-color': C.green, 'fill-opacity': 0.35 } });
     if (both) L.push({ id: 'admr', source: 'adm', type: 'line', filter: ['==', ['get', 'g'], 'FRR'], paint: { 'line-color': C.ink, 'line-width': 1.8 } });
   }
   if (sources.sov) L.push(
@@ -127,7 +130,7 @@ export function scene(game: Game, land: string[]) {
     { id: 'sovl', source: 'sov', type: 'line', paint: { 'line-color': C.ink, 'line-width': 1.1 } });
   if (sources.rivers) L.push(
     { id: 'rivc', source: 'rivers', type: 'line', filter: isIn(game.active), layout: round, paint: { 'line-color': C.paper, 'line-width': 5.5 } },
-    { id: 'riv', source: 'rivers', type: 'line', filter: isIn(game.active), layout: round, paint: { 'line-color': C.teal, 'line-width': 3 } });
+    { id: 'riv', source: 'rivers', type: 'line', filter: isIn(game.active), layout: round, paint: { 'line-color': lit(C.green, C.teal), 'line-width': lit(4.5, got ? 2 : 3) } });
   // Surbrillance : t = forme (p surface, l tracé, d point), k = sens (s choisi, g juste, b faux).
   const t = (x: string) => ['==', ['get', 't'], x], tone = ['match', ['get', 'k'], 'g', C.green, 'b', C.red, kind === 'sov' || line ? C.orange : C.gold];
   if (fc && !line) L.push(
@@ -137,7 +140,7 @@ export function scene(game: Game, land: string[]) {
     { id: 'hlc', source: 'hi', type: 'line', filter: t('l'), layout: round, paint: { 'line-color': C.ink, 'line-width': 9 } },
     { id: 'hl', source: 'hi', type: 'line', filter: t('l'), layout: round, paint: { 'line-color': tone, 'line-width': 6 } });
   if (sources.dots) L.push(
-    { id: 'dots', source: 'dots', type: 'circle', paint: { 'circle-color': town ? C.orange : kind === 'sov' ? C.gold : C.cream, 'circle-radius': town ? 7 : 6, 'circle-stroke-color': town ? C.paper : C.ink, 'circle-stroke-width': town ? 2 : 1.4 } },
+    { id: 'dots', source: 'dots', type: 'circle', paint: { 'circle-color': lit(C.green, town ? (got ? mix(C.cream, C.shadow, 0.55) : C.orange) : kind === 'sov' ? C.gold : C.cream), 'circle-radius': got && (town || mode === 'metro') ? lit(6, 3) : town ? 7 : 6, 'circle-stroke-color': town ? C.paper : C.ink, 'circle-stroke-width': got ? 1 : town ? 2 : 1.4 } },
     { id: 'hd', source: 'hi', type: 'circle', filter: t('d'), paint: { 'circle-color': tone, 'circle-radius': 11, 'circle-stroke-color': C.ink, 'circle-stroke-width': 2.4 } });
   sources.hi = NONE;
 

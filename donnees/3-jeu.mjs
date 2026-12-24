@@ -78,7 +78,7 @@ rivers=rivers.sort((a,b)=>b._v-a._v).slice(0,360);
 const GEO={'San Juan':[p=>p[1]>30,['USA'],['amnord','am-sept']],'Rivière Rouge':[p=>p[1]<40,['USA'],['amnord','am-sept']],'Drave':[p=>p[0]>0,['AUT','SVN','HRV','HUN','ITA'],['europe','eu-ouest','eu-sud']],'Rio Negro':[p=>p[1]>-6,['BRA','COL','VEN'],['amsud']],'Morava':[p=>p[1]>47,['CZE','SVK','AUT'],['europe','eu-est']],'Han':[p=>p[0]>120,['KOR'],['asie','as-est']]};
 for(const r of rivers){const G=GEO[r.n.fr];if(G){const L=r.L.filter(l=>G[0](l[l.length>>1]));if(L.length)r.L=L;else warn.push('GEO vide '+r.n.fr);r.co=G[1];r.reg=G[2]}r.pt=[...r.L].sort((a,b)=>b.length-a.length)[0].map(p=>p.slice(0,2).map(r2)).at(r.L.reduce((m,l)=>Math.max(m,l.length),0)>>1)}
 const nm=id=>countries.find(c=>c.id==id).n;const uniq=(l,co)=>{for(const L of ['fr','en']){const c={};l.forEach(x=>(c[x.n[L]]??=[]).push(x));for(const g of Object.values(c))if(g.length>1)for(const x of g)x.n={...x.n,[L]:`${x.n[L]} (${nm(co(x))[L]})`}}};uniq(rivers,r=>r.co[0]);
-rank(rivers);
+rank(rivers,'_a');rank(rivers,'_b',x=>x.len||0);rank(rivers,'r',x=>-(.7*x._a+.3*x._b));for(const r of rivers){delete r._a;delete r._b}
 let o=await ms.applyCommands('-i r.json -simplify weighted 22% keep-shapes -o f.json format=geojson precision=0.01',{'r.json':JSON.stringify({type:'FeatureCollection',features:rivers.map(r=>({type:'Feature',properties:{id:r.id},geometry:{type:'MultiLineString',coordinates:r.L}}))})});
 fs.writeFileSync(new URL('fleuves.json',OUT),o['f.json']);if(process.argv[2]=='v'){const km=l=>{let s=0;for(let i=1;i<l.length;i++)s+=111.2*Math.hypot((l[i][0]-l[i-1][0])*Math.cos(l[i][1]*Math.PI/180),l[i][1]-l[i-1][1]);return s};console.log('LONG',rivers.map(r=>[r.n.fr,Math.round(r.L.reduce((a,l)=>a+km(l),0)),r.len]).filter(x=>x[2]&&(x[1]>x[2]*1.25||x[1]<x[2]*.25)).map(x=>x.join('/')).join('; '))}rivers.forEach(r=>delete r.L);
 // --- villes
@@ -86,7 +86,7 @@ const seen=new Set();let cities=P.filter(f=>{const p=f.properties;return p.WIKID
  .map(f=>{const p=f.properties,e=EN[p.WIKIDATAID];return{id:p.WIKIDATAID,n:{fr:cap1(e.fr||p.NAME_FR),en:cap1(e.en||p.NAME_EN)},co:near(f.geometry.coordinates),pop:e.pop||p.POP_MAX,pt:f.geometry.coordinates.slice(0,2).map(x=>+x.toFixed(3)),_v:pv[p.WIKIDATAID]}})
  .filter(c=>MEMB.monde.includes(c.co)&&c.n.fr&&!countries.some(k=>k.cap.fr==c.n.fr&&k.id==c.co)).sort((a,b)=>b._v-a._v);
 const caps=countries.map(c=>c.cap.fr);const kept=[],per={};for(const c of cities){if(kept.some(k=>Math.hypot((k.pt[0]-c.pt[0])*Math.cos(c.pt[1]*Math.PI/180),k.pt[1]-c.pt[1])<.4))continue;per[c.co]=(per[c.co]||0)+1;if(per[c.co]>40||(kept.length>750&&per[c.co]>5))continue;kept.push(c)}
-uniq(kept,c=>c.co);cities=rank(kept);
+uniq(kept,c=>c.co);rank(kept,'_a');rank(kept,'_b',x=>x.pop);cities=rank(kept,'r',x=>-(.6*x._a+.4*x._b));for(const c of cities){delete c._a;delete c._b}
 // --- lieux contestés
 const SF=new Map(SG.features.map(f=>[f.properties.id,f]));const two=s=>s?(([fr,en])=>({fr,en}))(s.split('|')):undefined;
 const sovs=SOVL.map(([id,fr,en,reg,c,d,fl,i1,i2])=>{const f=SF.get(id);if(!f)warn.push('forme absente '+id);const b=polys(f.geometry).reduce((a,p)=>a+area(p[0]),0);return{id,n:{fr,en},reg:['monde',...reg.split(' ')],pt:inner(f),small:b<1.2,flag:!!fl,cap:two(c),cur:two(d),info:{fr:i1,en:i2}}});

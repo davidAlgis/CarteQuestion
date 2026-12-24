@@ -1,6 +1,7 @@
 import COUNTS from '../data/nombres.json';
-import { ADM, BOXES, CITIES, LISTS, OVERSEAS, SPOTS, COUNTRIES, CURRENCIES, RIVERS, SOVS, region as regions } from '../data';
+import { ADM, BOXES, CITIES, LISTS, OVERSEAS, SPOTS, COUNTRIES, CURRENCIES, REGIONS, RIVERS, SOVS, region as regions } from '../data';
 import type { Diff, Entry, Group, Kind, Region, L10n, Mode, Pt } from '../types';
+import { age, EMPTY, isFound, toReview, type Mem } from './collection';
 
 export const MODES: Mode[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'dept', 'usa', 'mix', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro'];
 /** Sous-modes rangés dans « France ». */
@@ -8,15 +9,16 @@ export const FRANCE: Mode[] = ['dept', 'pref', 'sspref', 'villefr', 'alsace', 'r
 export const MENU: Entry[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'france', 'usa', 'mix'];
 export const DIFFS: Diff[] = ['facile', 'normal', 'difficile', 'souverainete'];
 export const SECONDS = 20;
-export const MIN_ITEMS = 3;
-export const COUNT: Record<Diff, number> = { facile: 10, normal: 25, difficile: Infinity, souverainete: Infinity };
-/** Plafond de questions, même en difficile. */
-export const CAP = 50;
+/** Questions par partie. */
+export const COUNT: Record<Diff, number> = { facile: 10, normal: 25, difficile: 50, souverainete: 50 };
 
 /** r = rareté mondiale, de 0 (très connu) à 1 (très rare), d'après les pages vues Wikipédia. */
 export type Question = { id: string; label: L10n; flag?: string; answers: string[]; r: number; g?: Group; box?: Region['b'] };
-export type Game = { mode: Mode; region: string; diff: Diff; kind: Kind; active: string[]; questions: Question[] };
-type Item = Question & { on: string[] };
+export type Game = { mode: Mode; region: string; diff: Diff; kind: Kind; active: string[]; questions: Question[]; /** Vue « collection » : cibles déjà trouvées, colorées sur la carte. */ found?: string[] };
+/** p = position des points, co = pays ou département, ct = continent ou pays découpé : servent à varier les questions. */
+type Item = Question & { p?: Pt; co?: string; ct?: string };
+const continent = new Map<string, string>();
+for (const r of REGIONS) if (r.kind === 'c') for (const m of r.m) if (!continent.has(m)) continent.set(m, r.id);
 
 export const shuffle = <T,>(a: T[], rnd = Math.random): T[] => {
   const o = [...a];
@@ -32,45 +34,37 @@ function items(mode: Mode, reg: string, diff: Diff): { kind: Kind; all: Item[]; 
   if (mode === 'dept' || mode === 'usa' || mode === 'mix') {
     const l = diff === 'souverainete' ? [] : ADM.filter((a) => members.has(a.id));
     const mixed = l.some((a) => a.g !== l[0].g);
-    return { kind: 'adm', active: l.map((a) => a.id), all: l.map((a) => ({ id: a.id, label: a.n, answers: [a.id], r: a.r, g: a.g, box: mode === 'dept' ? (OVERSEAS[a.id] ? FAR : undefined) : mixed ? BOXES[a.g] : undefined, on: [a.id] })) };
+    return { kind: 'adm', active: l.map((a) => a.id), all: l.map((a) => ({ id: a.id, label: a.n, answers: [a.id], r: a.r, g: a.g, box: mode === 'dept' ? (OVERSEAS[a.id] ? FAR : undefined) : mixed ? BOXES[a.g] : undefined, ct: mode === 'mix' ? a.g : undefined })) };
   }
   const list = LISTS[mode];
   if (list) {
     const far = mode === 'sspref' || mode === 'villefr';
     const l = diff === 'souverainete' ? [] : list.filter(([id]) => members.has(id));
-    return { kind: mode === 'rues' ? 'street' : 'spot', active: [], all: l.map(([id, r]) => ({ id, label: { fr: SPOTS[id].n, en: SPOTS[id].n }, answers: [id], r, box: !OVERSEAS[SPOTS[id].d!] ? undefined : far ? OVERSEAS[SPOTS[id].d!] : FAR, on: [id] })) };
+    return { kind: mode === 'rues' ? 'street' : 'spot', active: [], all: l.map(([id, r]) => ({ id, label: { fr: SPOTS[id].n, en: SPOTS[id].n }, answers: [id], r, box: !OVERSEAS[SPOTS[id].d!] ? undefined : far ? OVERSEAS[SPOTS[id].d!] : FAR, p: SPOTS[id].p, co: far ? SPOTS[id].d : undefined })) };
   }
   if (diff === 'souverainete') {
     const l = SOVS.filter((s) => s.reg.includes(reg));
-    return { kind: 'sov', active: l.map((s) => s.id), all: mode === 'pays' ? l.map((s) => ({ id: s.id, label: s.n, answers: [s.id], r: 1, on: [s.id] })) : [] };
+    return { kind: 'sov', active: l.map((s) => s.id), all: mode === 'pays' ? l.map((s) => ({ id: s.id, label: s.n, answers: [s.id], r: 1 })) : [] };
   }
   if (mode === 'fleuve') {
     const l = RIVERS.filter((x) => reg === 'monde' || x.reg.includes(reg));
-    return { kind: 'river', active: [], all: l.map((x) => ({ id: x.id, label: x.n, answers: [x.id], r: x.r, on: [x.id] })) };
+    return { kind: 'river', active: [], all: l.map((x) => ({ id: x.id, label: x.n, answers: [x.id], r: x.r, co: x.co[0], ct: continent.get(x.co[0]) })) };
   }
   if (mode === 'ville') {
     const l = CITIES.filter((x) => members.has(x.co));
-    return { kind: 'city', active: [], all: l.map((x) => ({ id: x.id, label: x.n, answers: [x.id], r: x.r, on: [x.id] })) };
+    return { kind: 'city', active: [], all: l.map((x) => ({ id: x.id, label: x.n, answers: [x.id], r: x.r, p: x.pt, co: x.co, ct: continent.get(x.co) })) };
   }
   const co = COUNTRIES.filter((c) => members.has(c.id));
   const active = co.map((c) => c.id);
   if (mode === 'devise') {
     const all = CURRENCIES.map((x) => ({ x, a: x.co.filter((c) => members.has(c)) })).filter((o) => o.a.length)
-      .map(({ x, a }) => ({ id: x.id, label: x.q, answers: a, r: x.r, on: a }));
+      .map(({ x, a }) => ({ id: x.id, label: x.q, answers: a, r: x.r, ct: continent.get(a[0]) }));
     return { kind: 'poly', all, active };
   }
   return {
     kind: 'poly', active,
-    all: co.map((c) => ({ id: c.id, label: mode === 'capitale' ? c.cap : c.n, flag: mode === 'drapeau' ? c.id : undefined, answers: [c.id], r: mode === 'capitale' ? c.rc : c.r, on: [c.id] })),
+    all: co.map((c) => ({ id: c.id, label: mode === 'capitale' ? c.cap : c.n, flag: mode === 'drapeau' ? c.id : undefined, answers: [c.id], r: mode === 'capitale' ? c.rc : c.r, ct: continent.get(c.id) })),
   };
-}
-
-/** Lieux dans lesquels on pioche : des plus connus (facile) à tous (difficile). */
-function pool(all: Item[], diff: Diff, free: boolean): Item[] {
-  const s = [...all].sort((a, b) => a.r - b.r);
-  if (diff === 'facile') return s.slice(0, Math.max(10, Math.min(25, Math.ceil(s.length * 0.3))));
-  if (diff === 'normal') return s.slice(0, Math.max(25, Math.min(60, Math.ceil(s.length * 0.65))));
-  return free ? s.slice(0, 100) : s;
 }
 
 /** Niveaux d'un mode : la souveraineté ne concerne que les pays. */
@@ -78,50 +72,97 @@ export const levelsOf = (mode: Mode): Diff[] => DIFFS.filter((d) => d !== 'souve
 
 /** Table précalculée (outils/optimiser.mjs), pour ne rien recalculer à l'affichage des menus. */
 export const questionCount = (mode: Mode, reg: string, diff: Diff): number => (COUNTS as any)[mode][reg][DIFFS.indexOf(diff)];
+/** Lieux à collectionner dans un mode. Les lieux contestés n'en font pas partie. */
+export const placeCount = (mode: Mode, reg: string): number => (COUNTS as any)[mode][reg][DIFFS.length];
+export const computeCount = (mode: Mode, reg: string, diff: Diff): number => Math.min(items(mode, reg, diff).all.length, COUNT[diff]);
+export const computePlaces = (mode: Mode, reg: string): number => items(mode, reg, 'facile').all.length;
 
-export function computeCount(mode: Mode, reg: string, diff: Diff): number {
-  const { all, kind } = items(mode, reg, diff);
-  if (all.length < MIN_ITEMS) return 0;
-  const free = kind === 'river' || kind === 'city';
-  return Math.min(pool(all, diff, free).length, COUNT[diff], CAP);
-}
+/** Part de lieux connus, moyens et rares dans chaque niveau. */
+const DOSE: Record<Diff, number[]> = { facile: [0.8, 0.2, 0], normal: [0.35, 0.45, 0.2], difficile: [0.1, 0.35, 0.55], souverainete: [1, 0, 0] };
+/** Part de lieux jamais posés, à revoir et déjà trouvés. */
+const MIX = [0.6, 0.25, 0.15];
+/** Nombre de lieux « connus », puis « connus ou moyens », dans une liste de n lieux. */
+export const tiers = (n: number): [number, number] => { const a = Math.min(n, 150, Math.max(15, Math.round(n * 0.28))); return [a, Math.min(n, a + Math.round(n * 0.35))]; };
+export const tierOf = (rank: number, n: number) => { const [a, b] = tiers(n); return rank < a ? 0 : rank < b ? 1 : 2; };
+/** Répartit n questions selon des parts, sans perdre d'unité à l'arrondi. */
+const quotas = (parts: number[], n: number) => {
+  const q = parts.map((x) => Math.floor(x * n)), rest = parts.map((x, i) => [x * n - q[i], i]).sort((a, b) => b[0] - a[0]);
+  for (let k = 0, left = n - q.reduce((a, b) => a + b, 0); k < left; k++) q[rest[k][1]]++;
+  return q;
+};
+const PER_AREA: Record<Diff, number> = { facile: 2, normal: 3, difficile: 5, souverainete: 99 };
 
-export function buildGame(mode: Mode, reg: string, diff: Diff, rnd = Math.random): Game {
-  const { kind, all, active } = items(mode, reg, diff);
-  const free = kind === 'river' || kind === 'city';
-  const p = pool(all, diff, free);
-  const n = questionCount(mode, reg, diff);
-  if (kind === 'spot' || kind === 'street') return { mode, region: reg, diff, kind, ...spread(p, n, mode, reg, diff, rnd) };
-  let q: Item[];
-  if (diff === 'facile' || diff === 'souverainete') q = shuffle(p, rnd).slice(0, n);
-  else {
-    // Tirage qui favorise les lieux moins connus, joués du plus connu au plus rare par paquets.
-    const w = p.map((x, i) => ({ x, k: Math.pow(rnd(), 1 / (0.35 + i / p.length)) }));
-    const kept = new Set(w.sort((a, b) => b.k - a.k).slice(0, n).map((o) => o.x));
-    const sorted = p.filter((x) => kept.has(x));
-    q = [];
-    for (let i = 0; i < sorted.length; i += 8) q.push(...shuffle(sorted.slice(i, i + 8), rnd));
-  }
-  return { mode, region: reg, diff, kind, active: free ? p.map((x) => x.id) : active, questions: q.map(({ on: _on, ...x }) => x) };
-}
-
-/** Lieux affichés au maximum sur une carte de points ou de rues. */
-export const SHOWN = 100;
-/** Choisit les questions et les points « leurres » en évitant ceux qui se chevaucheraient à l'écran. */
-function spread(p: Item[], n: number, mode: Mode, reg: string, diff: Diff, rnd: () => number): Pick<Game, 'active' | 'questions'> {
-  const zone = regions.get(reg)!.b, all = mode === 'pref', apart = !all && mode !== 'rues';
-  const w = p.map((x, i) => ({ x, k: diff === 'facile' ? rnd() : Math.pow(rnd(), 1 / (0.35 + i / p.length)) })).sort((a, b) => b.k - a.k).map((o) => o.x);
-  const kept: Item[] = [], late: Item[] = [];
-  const free = (x: Item) => {
-    const b = x.box ?? zone, a = SPOTS[x.id].p, min = ((b[2] - b[0]) / 330) * 15, c = Math.cos((a[1] * Math.PI) / 180);
-    return kept.every((k) => { const o = SPOTS[k.id].p; return Math.hypot(o[0] - a[0], (o[1] - a[1]) / c) > min; });
+/** Distance minimale entre deux points d'une même carte, en degrés : au-dessous, on ne pourrait plus les distinguer. */
+function gap(mode: Mode, reg: string) {
+  const zone = regions.get(reg)!.b, apart = mode !== 'pref' && mode !== 'rues';
+  return (a: Item, b: Item) => {
+    if (!apart || !a.p || !b.p) return false;
+    const z = a.box ?? zone, min = mode === 'ville' ? 3 : ((z[2] - z[0]) / 330) * 9, dy = (b.p[1] - a.p[1]) / Math.cos((a.p[1] * Math.PI) / 180);
+    return Math.abs(dy) < min && Math.hypot(b.p[0] - a.p[0], dy) < min;
   };
-  for (const x of w) { if (kept.length === n) break; if (!apart || free(x)) kept.push(x); else late.push(x); }
-  while (kept.length < n) kept.push(late.shift()!);
-  const chosen = new Set(kept), sorted = p.filter((x) => chosen.has(x)), q: Item[] = [];
-  if (diff === 'facile') q.push(...shuffle(sorted, rnd)); else for (let i = 0; i < sorted.length; i += 8) q.push(...shuffle(sorted.slice(i, i + 8), rnd));
-  for (const x of shuffle(w.filter((o) => !chosen.has(o)), rnd)) { if (!all && kept.length >= SHOWN) break; if (!apart || free(x)) kept.push(x); }
-  return { active: kept.map((x) => x.id), questions: q.map(({ on: _on, ...x }) => x) };
+}
+
+/**
+ * Choisit les questions une à une, en prenant à chaque fois le lieu qui respecte le mieux les dosages :
+ * notoriété selon le niveau, lieux nouveaux ou à revoir d'abord, continents et pays variés, points bien séparés.
+ */
+function draw(sorted: Item[], n: number, mode: Mode, reg: string, diff: Diff, mem: Mem, rnd: () => number): Item[] {
+  const N = sorted.length, tq = quotas(DOSE[diff], n), sq = quotas(MIX, n), close = gap(mode, reg);
+  // Plus la collection se remplit, plus les lieux qui manquent passent avant les règles de variété.
+  const late = 32 * Math.max(0, sorted.filter((x) => isFound(mem, x.id)).length / N - 0.4);
+  const ctMax = Math.ceil(n / (mode === 'mix' ? 4 : 3)), ct: Record<string, number> = {}, co: Record<string, number> = {}, names = new Set<string>();
+  // En facile, les plus célèbres sortent d'abord, et les lieux « moyens » se limitent aux plus connus d'entre eux.
+  const [a, b] = tiers(N), easy = a + Math.max(3, Math.round((b - a) * 0.3));
+  const c = sorted.map((x, i) => {
+    const state = !(x.id in mem.s) ? 0 : toReview(mem, x.id) ? 1 : 2, tier = tierOf(i, N);
+    return { x, i, state, tier, near: false, base: 2 * rnd() + (state === 2 ? 3 / age(mem, x.id) : isFound(mem, x.id) ? 0 : -late) + (diff === 'facile' ? (i >= easy ? 30 : (4 * i) / a) : 0) };
+  });
+  const out: typeof c = [];
+  while (out.length < n) {
+    let best = -1, low = Infinity;
+    for (let k = 0; k < c.length; k++) {
+      const o = c[k];
+      const cost = o.base + (tq[o.tier] > 0 ? 0 : 8) + (sq[o.state] > 0 ? 0 : 4) + (o.near ? 14 : 0) + (o.x.ct && ct[o.x.ct] >= ctMax ? 12 : 0) + (o.x.co && co[o.x.co] >= PER_AREA[diff] ? 10 : 0) + (o.x.p && names.has(o.x.label.fr) ? 40 : 0);
+      if (cost < low) { low = cost; best = k; }
+    }
+    const [o] = c.splice(best, 1);
+    out.push(o); tq[o.tier]--; sq[o.state]--; names.add(o.x.label.fr);
+    if (o.x.ct) ct[o.x.ct] = (ct[o.x.ct] ?? 0) + 1;
+    if (o.x.co) co[o.x.co] = (co[o.x.co] ?? 0) + 1;
+    for (const k of c) if (!k.near && close(o.x, k.x)) k.near = true;
+  }
+  return out.sort((a, b) => a.i - b.i).map((o) => o.x);
+}
+
+/** Lieux affichés au maximum sur une carte de points, de fleuves ou de rues. */
+export const SHOWN = 100;
+export function buildGame(mode: Mode, reg: string, diff: Diff, mem: Mem = EMPTY, rnd = Math.random): Game {
+  const { kind, all, active } = items(mode, reg, diff), n = questionCount(mode, reg, diff);
+  const strip = ({ p: _p, co: _co, ct: _ct, ...q }: Item): Question => q;
+  if (diff === 'souverainete') return { mode, region: reg, diff, kind, active, questions: shuffle(all, rnd).slice(0, n).map(strip) };
+  const kept = draw([...all].sort((a, b) => a.r - b.r), n, mode, reg, diff, mem, rnd);
+  let q: Item[] = [];
+  // Facile : ordre libre. Ensuite : du plus connu au plus rare, par paquets mélangés.
+  if (diff === 'facile') q = shuffle(kept, rnd); else for (let i = 0; i < kept.length; i += 8) q.push(...shuffle(kept.slice(i, i + 8), rnd));
+  let shown = active;
+  if (!active.length) {
+    // Les autres lieux affichés sont des leurres, tirés au sort et jamais collés à une réponse ni du même nom.
+    const on = [...kept], ids = new Set(on.map((x) => x.id)), names = new Set(on.map((x) => x.label.fr)), close = gap(mode, reg), full = mode === 'pref';
+    for (const x of shuffle(all, rnd)) {
+      if (!full && on.length >= SHOWN) break;
+      if (ids.has(x.id) || (!full && x.p && names.has(x.label.fr)) || on.some((o) => close(o, x))) continue;
+      on.push(x); names.add(x.label.fr);
+    }
+    shown = on.map((x) => x.id);
+  }
+  return { mode, region: reg, diff, kind, active: shown, questions: q.map(strip) };
+}
+
+/** Tous les lieux d'un mode, avec ceux déjà trouvés, pour la carte de collection. Les lieux trouvés passent en premier. */
+export function buildCollection(mode: Mode, reg: string, mem: Mem = EMPTY): Game {
+  const { kind, all, active } = items(mode, reg, 'facile'), ok = all.filter((x) => isFound(mem, x.id));
+  const questions = [...ok, ...all.filter((x) => !isFound(mem, x.id))];
+  return { mode, region: reg, diff: 'facile', kind, active: active.length ? active : all.map((x) => x.id), questions, found: [...new Set(ok.flatMap((x) => x.answers))] };
 }
 
 export type Outcome = { ok: boolean; seconds: number; r: number };

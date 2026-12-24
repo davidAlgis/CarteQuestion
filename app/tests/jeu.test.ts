@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SPOTS, LISTS, ADM, ZONES, zonesOf, CITIES, COUNTRIES, FLAGS, REGIONS, RIVERS, SOVS, currency, geo } from '../src/data';
 import { details, nameOf } from '../src/logic/answer';
-import { progress } from '../src/logic/progress';
-import { bonus, buildGame, computeCount, questionCount, levelsOf, MODES, summary } from '../src/logic/game';
+import { age, countFound, isFound, learn, medalOf, nextMedal, toReview, type Mem } from '../src/logic/collection';
+import { percent, progress } from '../src/logic/progress';
+import { bonus, buildCollection, buildGame, computeCount, computePlaces, placeCount, tierOf, questionCount, levelsOf, MODES, summary } from '../src/logic/game';
 import { fit, hitShape, near, px, shapes, unpx, wrap } from '../src/logic/geo';
 import { scene } from '../src/map/spec';
 import type { Diff, Mode, Pt } from '../src/types';
@@ -71,9 +72,6 @@ test('surbrillance et progression', () => {
   assert.equal(n({}).length, 0); assert.deepEqual(n({ sel: 'FRA' }).map((f: any) => [f.properties.k, f.properties.t]), [['s', 'p']]);
   assert.deepEqual(n({ good: ['VAT'], bad: ['ITA'] }).map((f: any) => f.properties.k + f.properties.t), ['gp', 'gd', 'bp']);
   for (const [m, d] of [['fleuve', 'normal'], ['ville', 'normal'], ['pays', 'souverainete']] as [Mode, Diff][]) { const x = buildGame(m, 'monde', d), y = scene(x, []); for (const q of x.questions) assert.ok(JSON.parse(y.hi({ sel: q.answers[0], good: [], bad: [] })).features.length, m + q.id); }
-  const p0 = progress({}, 'pays'); assert.deepEqual(p0, { done: 0, total: 4 });
-  assert.deepEqual(progress({ 'pays/monde/facile': 1, 'pays/monde/normal': 1, 'pays/asie/facile': 1, 'capitale/monde/facile': 1 }, 'pays'), { done: 2, total: p0.total });
-  assert.deepEqual(progress({ 'pays/monde/facile': 1 }, 'pays', 'monde', 'facile'), { done: 1, total: 1 });
   for (const m of MODES) { assert.equal(zonesOf(m).length, 1, m); assert.equal(levelsOf(m).includes('souverainete'), m === 'pays', m); for (const d of D) assert.equal(questionCount(m, zonesOf(m)[0].id, d) > 0, levelsOf(m).includes(d), m + d); }
 });
 test('départements, États et mélange', () => {
@@ -98,7 +96,56 @@ test('mode France', () => {
       const pts = f ? [SPOTS[q.id].p, ...(f.type === 'LineString' ? [f.coordinates] : f.coordinates).flatMap((l: any) => l.slice(1).map((b: any, i: number) => [(l[i][0] + b[0]) / 2, (l[i][1] + b[1]) / 2]))] : [SPOTS[q.id].p];
       assert.ok(pts.some((x: any) => s.hit(x, f || m === 'metro' ? 16 : 12) === q.id), `${z.id} ${SPOTS[q.id].n}`); assert.ok(JSON.parse(s.hi({ sel: q.id, good: [], bad: [] })).features.length); }
   }
-  assert.equal(progress({}, 'france').total, 21); for (const m of ['dept', ...Object.keys(LISTS)] as Mode[]) assert.equal(zonesOf(m).length, 1, m);
+  assert.equal(progress({}, 'france').total, 101 + 101 + 334 + 1048 + 239 + 400 + 326); for (const m of ['dept', ...Object.keys(LISTS)] as Mode[]) assert.equal(zonesOf(m).length, 1, m);
   for (const m of ['dept', 'pref', 'sspref', 'villefr'] as Mode[]) assert.ok(buildGame(m, zonesOf(m)[0].id, 'difficile').active.length > 95);
-  assert.equal(progress({ 'dept/fr-metro/facile': 1, 'metro/mt-tout/facile': 1, 'usa/us-tout/facile': 1 }, 'france').done, 2);
+});
+
+const rngOf = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+/** Lieux d'un mode, du plus connu au plus rare. */
+const ranked = (m: Mode) => { const l = [...buildCollection(m, zonesOf(m)[0].id).questions].sort((a, b) => a.r - b.r); return new Map(l.map((x, i) => [x.id, tierOf(i, l.length)])); };
+const cont = (c: string) => REGIONS.find((r) => r.kind === 'c' && r.m.includes(c))!.id;
+
+test('collection : mémoire, médailles et pourcentages', () => {
+  const a = learn(undefined, [['x', true], ['y', false]]); assert.equal(a.fresh, 1); assert.ok(isFound(a.mem, 'x') && !isFound(a.mem, 'y') && toReview(a.mem, 'y'));
+  const b = learn(a.mem, [['x', false], ['y', true]]); assert.equal(b.fresh, 1); assert.ok(isFound(b.mem, 'x') && toReview(b.mem, 'x') && !toReview(b.mem, 'y')); assert.equal(age(b.mem, 'x'), 1);
+  assert.equal(countFound(b.mem), 2); assert.equal(a.mem.g, 1);
+  assert.deepEqual([[24, 50], [25, 50], [37, 50], [38, 50], [45, 50], [9, 10], [8, 10]].map(([good, total]) => medalOf({ good, total })), [0, 1, 1, 2, 3, 3, 2]);
+  const res = { good: 30, total: 50, time: 1, bonus: 0 };
+  assert.deepEqual(nextMedal(undefined, res), { medal: 2, miss: 8 }); assert.deepEqual(nextMedal({ ...res, good: 40 }, res), { medal: 3, miss: 15 }); assert.equal(nextMedal({ ...res, good: 46 }, res), null);
+  assert.equal(percent({ done: 0, total: 899 }, 'fr'), '0\u00a0%'); assert.equal(percent({ done: 1, total: 2549 }, 'fr'), '0,1\u00a0%'); assert.equal(percent({ done: 30, total: 899 }, 'en'), '3.3%'); assert.equal(percent({ done: 898, total: 899 }, 'en'), '99%'); assert.equal(percent({ done: 5, total: 5 }, 'en'), '100%');
+  assert.deepEqual(progress({ ville: a.mem }, 'ville'), { done: 1, total: 899 });
+  for (const m of MODES) assert.equal(placeCount(m, zonesOf(m)[0].id), computePlaces(m, zonesOf(m)[0].id), m);
+});
+test('le niveau dose la notoriété et varie les continents', () => {
+  for (const m of ['ville', 'pays', 'fleuve', 'metro', 'mix'] as Mode[]) {
+    const tier = ranked(m), z = zonesOf(m)[0].id, rnd = rngOf(7), part = (d: Diff) => { const n = [0, 0, 0]; for (let i = 0; i < 12; i++) for (const q of buildGame(m, z, d, undefined, rnd).questions) n[tier.get(q.id)!]++; const t = n[0] + n[1] + n[2]; return n.map((x) => x / t); };
+    const f = part('facile'), h = part('difficile'); assert.ok(f[0] > 0.7 && f[2] === 0, m + f); assert.ok(h[0] < 0.25 && h[2] > 0.4, m + h);
+  }
+  const rnd = rngOf(3);
+  for (let i = 0; i < 20; i++) for (const m of ['ville', 'pays', 'fleuve'] as Mode[]) for (const [d, n] of [['facile', 4], ['normal', 9]] as [Diff, number][]) {
+    const by: Record<string, number> = {}, per: Record<string, number> = {};
+    for (const q of buildGame(m, 'monde', d, undefined, rnd).questions) { const c = m === 'pays' ? q.id : m === 'ville' ? CITIES.find((x) => x.id === q.id)!.co : RIVERS.find((x) => x.id === q.id)!.co[0]; by[cont(c)] = (by[cont(c)] ?? 0) + 1; per[c] = (per[c] ?? 0) + 1; }
+    assert.ok(Math.max(...Object.values(by)) <= n, m + d + JSON.stringify(by)); if (d === 'facile') assert.ok(Math.max(...Object.values(per)) <= 2, m + JSON.stringify(per));
+  }
+});
+test('rejouer apporte du nouveau et ramène les lieux ratés', () => {
+  for (const m of ['ville', 'pays', 'fleuve', 'metro', 'rues', 'usa'] as Mode[]) {
+    const z = zonesOf(m)[0].id, rnd = rngOf(11), total = placeCount(m, z); let mem: Mem | undefined, prev: string[] = [], back = 0, g = 0;
+    const got: number[] = [];
+    for (; g < 90 && countFound(mem) < total; g++) {
+      const ids = buildGame(m, z, 'difficile', mem, rnd).questions.map((q) => q.id); assert.equal(new Set(ids).size, ids.length);
+      back += prev.filter((x) => ids.includes(x)).length;
+      const l = learn(mem, ids.map((id) => [id, rnd() < 0.6])); prev = ids.filter((id) => toReview(l.mem, id)); mem = l.mem; got.push(l.fresh);
+    }
+    assert.equal(countFound(mem), total, `${m} : ${countFound(mem)}/${total} en ${g} parties`); assert.ok(back > 0, m);
+    if (total > 300) assert.ok(got[1] >= 15, m + got);
+    console.log(`# ${m} : ${total} lieux trouvés en ${g} parties, gains ${got.slice(0, 8).join(' ')}`);
+  }
+});
+test('carte de collection', () => {
+  for (const m of MODES) {
+    const z = zonesOf(m)[0].id, all = buildCollection(m, z).questions, mem = learn(undefined, all.slice(0, 5).map((q) => [q.id, true])).mem, c = buildCollection(m, z, mem);
+    assert.equal(c.questions.length, placeCount(m, z)); assert.ok(c.found!.length >= 5 && c.found!.every((x) => c.active.includes(x)), m); assert.ok(isFound(mem, c.questions[4].id));
+    const s = scene(c, []); assert.ok(JSON.stringify(s.layers).includes('"case"'), m); for (const l of s.layers) assert.ok(s.sources[l.source], m + l.id);
+  }
 });
