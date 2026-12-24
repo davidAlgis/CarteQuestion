@@ -7,10 +7,10 @@ import type { Pt } from '../types';
 import { scene, type MapProps } from './spec';
 
 /** Web : MapLibre GL JS, même scène que la version native. */
-export default function MapView({ game, land, marks, home, focus, label, group, onTap }: MapProps) {
+export default function MapView({ game, land, guides, marks, home, focus, label, group, onTap }: MapProps) {
   const box = useRef<HTMLDivElement>(null), map = useRef<ML.Map | null>(null);
   const [ready, setReady] = useState(false);
-  const s = useMemo(() => scene(game, land), [game, land]);
+  const s = useMemo(() => scene(game, land, guides), [game, land, guides]);
   const tap = useRef(onTap);
   tap.current = onTap;
   const grp = useRef(group);
@@ -28,7 +28,7 @@ export default function MapView({ game, land, marks, home, focus, label, group, 
     m.touchZoomRotate.disableRotation();
     m.keyboard.disableRotation();
     m.on('load', () => setReady(true));
-    m.on('click', (e) => tap.current(s.hit([wrap(e.lngLat.lng), e.lngLat.lat], m.getZoom(), grp.current)));
+    m.on('click', (e) => { const at: Pt = [wrap(e.lngLat.lng), e.lngLat.lat]; tap.current(s.hit(at, m.getZoom(), grp.current), at); });
     m.getCanvas().style.cursor = 'pointer';
     map.current = m;
     return () => { map.current = null; m.remove(); };

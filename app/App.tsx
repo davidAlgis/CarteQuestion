@@ -5,16 +5,17 @@ import { BackHandler, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppCtx, type Ctx, type Route } from './src/app-context';
 import { STR } from './src/i18n';
-import { learn } from './src/logic/collection';
+import { learnAll } from './src/logic/collection';
 import { FRANCE } from './src/logic/game';
 import { France, Levels, Menu } from './src/screens/Browse';
 import { Collection } from './src/screens/Collection';
+import { Melange } from './src/screens/Melange';
 import { Play } from './src/screens/Play';
 import { Result } from './src/screens/Result';
 import { setSound } from './src/sound';
-import { beats, bestKey, load, save, type Saved } from './src/store';
+import { beats, beatsPoints, bestKey, load, save, type Saved } from './src/store';
 import { C, isWeb } from './src/theme';
-import type { Lang } from './src/types';
+import type { Lang, Mode } from './src/types';
 
 const FONTS = {
   Fredoka_500Medium: require('./assets/fonts/Fredoka_500Medium.ttf'),
@@ -36,7 +37,7 @@ export default function App() {
     const b = BackHandler.addEventListener('hardwareBackPress', () => {
       if (route.s === 'menu') return false;
       if (route.s === 'game') return false; // géré par l'écran de jeu, appelé ensuite
-      setRoute(route.s === 'diff' && FRANCE.includes(route.mode) ? { s: 'france' } : route.s === 'result' || route.s === 'col' ? { s: 'diff', mode: route.mode, reg: route.reg } : { s: 'menu' });
+      setRoute(route.s === 'diff' && FRANCE.includes(route.mode) ? { s: 'france' } : route.s === 'result' && route.mode === 'melange' ? { s: 'melange' } : route.s === 'result' || route.s === 'col' ? { s: 'diff', mode: route.mode as Mode, reg: route.reg } : { s: 'menu' });
       return true;
     });
     return () => b.remove();
@@ -48,9 +49,9 @@ export default function App() {
     const go = (r: Route) => {
       if (r.s === 'result') {
         // Les lieux contestés ne se collectionnent pas : leur niveau ne donne qu'une médaille.
-        const k = bestKey(r.mode, r.reg, r.diff), record = r.res.good > 0 && beats(r.res, saved.best[k]), l = r.diff === 'souverainete' ? null : learn(saved.col[r.mode], r.seen);
-        update({ ...(l && { col: { ...saved.col, [r.mode]: l.mem } }), ...(record && { best: { ...saved.best, [k]: r.res } }) });
-        r = { ...r, record, fresh: l?.fresh ?? 0 };
+        const k = bestKey(r.mode, r.reg, r.diff), record = r.diff === 'arcade' || r.diff === 'quiz' ? r.res.bonus > 0 && beatsPoints(r.res, saved.best[k]) : r.res.good > 0 && beats(r.res, saved.best[k]), l = learnAll(saved.col, r.seen);
+        update({ col: l.col, ...(record && { best: { ...saved.best, [k]: r.res } }) });
+        r = { ...r, record, fresh: l.fresh };
       }
       setRoute(r);
     };
@@ -61,7 +62,7 @@ export default function App() {
     <SafeAreaProvider>
       <AppCtx.Provider value={ctx}>
         <StatusBar style="dark" />
-        {route.s === 'menu' ? <Menu /> : route.s === 'france' ? <France /> : route.s === 'diff' ? <Levels mode={route.mode} reg={route.reg} /> : route.s === 'col' ? <Collection mode={route.mode} reg={route.reg} />
+        {route.s === 'menu' ? <Menu /> : route.s === 'france' ? <France /> : route.s === 'diff' ? <Levels mode={route.mode} reg={route.reg} /> : route.s === 'melange' ? <Melange /> : route.s === 'col' ? <Collection mode={route.mode} reg={route.reg} />
           : route.s === 'game' ? <Play key={route.n} mode={route.mode} reg={route.reg} diff={route.diff} /> : <Result r={route} />}
       </AppCtx.Provider>
     </SafeAreaProvider>

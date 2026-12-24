@@ -16,7 +16,7 @@ import { Badge, Bar, Medal, Pop, Press, st, T } from '../ui/Kit';
 
 const MAX = 940;
 
-function Page({ children }: { children: React.ReactNode }) {
+export function Page({ children }: { children: React.ReactNode }) {
   const i = useSafeAreaInsets();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.cream }} contentContainerStyle={{ paddingTop: i.top + 18, paddingBottom: i.bottom + 32, paddingHorizontal: 18, alignItems: 'center' }}>
@@ -24,7 +24,7 @@ function Page({ children }: { children: React.ReactNode }) {
     </ScrollView>
   );
 }
-function Head({ title, sub, onBack }: { title: string; sub: string; onBack: () => void }) {
+export function Head({ title, sub, onBack }: { title: string; sub: string; onBack: () => void }) {
   const { t } = useApp();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 18 }}>
@@ -33,7 +33,7 @@ function Head({ title, sub, onBack }: { title: string; sub: string; onBack: () =
     </View>
   );
 }
-function useGrid(target: number, min = 2, gap = 14) {
+export function useGrid(target: number, min = 2, gap = 14) {
   const { w } = useApp();
   const inner = Math.min(MAX, w - 36);
   const n = Math.max(min, Math.floor((inner + gap) / (target + gap)));
@@ -44,14 +44,14 @@ function useGrid(target: number, min = 2, gap = 14) {
 function Tiles({ list, pct }: { list: Entry[]; pct?: boolean }) {
   const { t, saved, go } = useApp();
   const g = useGrid(260);
-  const prog = useMemo(() => list.map((m) => progress(saved.col, m)), [saved.col, list]);
+  const prog = useMemo(() => list.map((m) => (m === 'melange' ? null : progress(saved.col, m))), [saved.col, list]);
   return (
     <View style={[s.grid, { gap: g.gap }]}>
       {list.map((m, i) => (
         <Pop key={m} i={i + 1} style={{ width: g.cell }}>
-          <Press label={t.modes[m]} onPress={() => go(m === 'france' ? { s: 'france' } : { s: 'diff', mode: m, reg: zonesOf(m)[0].id })} style={{ flexGrow: 1 }} inner={{ alignItems: 'center', paddingVertical: 14, paddingHorizontal: 6 }}>
+          <Press label={t.modes[m]} onPress={() => go(m === 'france' || m === 'melange' ? { s: m } : { s: 'diff', mode: m, reg: zonesOf(m)[0].id })} style={{ flexGrow: 1 }} inner={{ alignItems: 'center', paddingVertical: 14, paddingHorizontal: 6 }}>
             <ModeArt m={m} size={Math.min(104, g.cell * 0.6)} /><T style={[st.h3, { fontSize: t.modes[m].length > 14 ? 16 : 20, lineHeight: 24, marginTop: 8, textAlign: 'center' }]} lines={2}>{t.modes[m]}</T>
-            <Badge p={prog[i]} pct={pct} label={t.finished} style={{ marginTop: 6 }} />
+            {prog[i] ? <Badge p={prog[i]!} pct={pct} label={t.finished} style={{ marginTop: 6 }} /> : null}
           </Press>
         </Pop>
       ))}
@@ -70,6 +70,7 @@ export function Menu() {
     <Page>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
         <Press label={t.lang} onPress={() => update({ lang: lang === 'fr' ? 'en' : 'fr' })} radius={18} inner={s.round}><T style={st.h3}>{lang === 'fr' ? 'EN' : 'FR'}</T></Press>
+        <Press label={t.guides} checked={saved.guides} color={saved.guides ? C.tea : C.paper} onPress={() => update({ guides: !saved.guides })} radius={18} inner={s.round}><Icon g="map" color={saved.guides ? C.ink : C.shadow} /></Press>
         <Press label={t.sound} onPress={() => update({ sound: !saved.sound })} radius={18} inner={s.round}><Icon g={saved.sound ? 'sound' : 'mute'} /></Press>
       </View>
       <Pop><T style={[st.h1, { marginTop: 6 }]} lines={1}>CarteQuestion</T><T style={[st.soft, { fontSize: 16, marginBottom: 22 }]}>{t.tag}</T></Pop>
@@ -81,7 +82,7 @@ export function Menu() {
 
 export function Levels({ mode, reg }: { mode: Mode; reg: string }) {
   const { t, lang, go, saved } = useApp();
-  const p = progress(saved.col, mode);
+  const p = progress(saved.col, mode), top = saved.best[bestKey(mode, reg, 'arcade')];
   // Prépare la carte pendant que le joueur choisit son niveau.
   useEffect(() => { const id = setTimeout(warm, 500); return () => clearTimeout(id); }, []);
   const tint: Record<Diff, string> = { facile: C.tea, normal: '#FFE3A1', difficile: '#FFD0C7', souverainete: '#CFE7F3' };
@@ -106,6 +107,16 @@ export function Levels({ mode, reg }: { mode: Mode; reg: string }) {
           );
         })}
         <Pop i={levelsOf(mode).length}>
+          <Press label={t.levels.arcade} color="#EBDDE8" onPress={() => go({ s: 'game', mode, reg, diff: 'arcade', n: Date.now() })} inner={{ flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14 }}>
+            <DiffArt d="arcade" />
+            <View style={{ flex: 1 }}>
+              <T style={[st.h2, { fontSize: 21 }]} lines={1} fit>{t.levels.arcade}</T><T>{t.levelTxt.arcade}</T>
+              {top ? <T style={{ color: C.slate, fontSize: 13, marginTop: 2 }}>{`${t.best} ${num(top.bonus, lang)} ${t.pts}  ·  ${top.good} ${t.found}`}</T> : null}
+            </View>
+            <Icon g="next" />
+          </Press>
+        </Pop>
+        <Pop i={levelsOf(mode).length + 1}>
           <Press label={t.collection} onPress={() => go({ s: 'col', mode, reg })} inner={{ flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14 }}>
             <ModeArt m={mode} size={70} />
             <View style={{ flex: 1, gap: 6 }}>

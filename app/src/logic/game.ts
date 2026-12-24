@@ -6,7 +6,7 @@ import { age, EMPTY, isFound, toReview, type Mem } from './collection';
 export const MODES: Mode[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'dept', 'usa', 'mix', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro'];
 /** Sous-modes rangés dans « France ». */
 export const FRANCE: Mode[] = ['dept', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro'];
-export const MENU: Entry[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'france', 'usa', 'mix'];
+export const MENU: Entry[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'france', 'usa', 'mix', 'melange'];
 export const DIFFS: Diff[] = ['facile', 'normal', 'difficile', 'souverainete'];
 export const SECONDS = 20;
 /** Questions par partie. */
@@ -165,9 +165,10 @@ export function buildCollection(mode: Mode, reg: string, mem: Mem = EMPTY): Game
   return { mode, region: reg, diff: 'facile', kind, active: active.length ? active : all.map((x) => x.id), questions, found: [...new Set(ok.flatMap((x) => x.answers))] };
 }
 
-export type Outcome = { ok: boolean; seconds: number; r: number };
-/** Bonus : 100 points par bonne réponse, x1 à x3 selon la rareté, x0,5 à x1 selon la rapidité. */
-export const bonus = (o: Outcome) => (o.ok ? Math.round(100 * (1 + 2 * o.r) * (1 - 0.5 * Math.min(1, o.seconds / SECONDS))) : 0);
+/** part = part des points gardée par une erreur toute proche (voir proximity.ts). */
+export type Outcome = { ok: boolean; seconds: number; r: number; part?: number };
+/** Points : 100 par bonne réponse, x1 à x3 selon la rareté, x0,5 à x1 selon la rapidité. */
+export const bonus = (o: Outcome) => (o.ok || o.part ? Math.round((o.ok ? 100 : 100 * o.part!) * (1 + 2 * o.r) * (1 - 0.5 * Math.min(1, o.seconds / SECONDS))) : 0);
 export function summary(l: Outcome[]) {
   const good = l.filter((o) => o.ok).length;
   const time = l.reduce((a, o) => a + o.seconds, 0);

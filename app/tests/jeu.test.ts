@@ -149,3 +149,57 @@ test('carte de collection', () => {
     const s = scene(c, []); assert.ok(JSON.stringify(s.layers).includes('"case"'), m); for (const l of s.layers) assert.ok(s.sources[l.source], m + l.id);
   }
 });
+
+// --- 1.5.0 : proximité, Arcade, Grand mélange, repères
+import { closeness, neighbours } from '../src/logic/proximity';
+import { LIVES, makeRun, MIXED, PICKS } from '../src/logic/run';
+import { bonus as pts15, buildGame as build15, MODES as MODES15 } from '../src/logic/game';
+import { zonesOf as zones15 } from '../src/data';
+import { scene as scene15 } from '../src/map/spec';
+
+const ask15 = (mode: any, id: string) => { const g = build15(mode, zones15(mode)[0].id, 'normal'); return [g, { ...g.questions[0], id, answers: [id] }] as const; };
+test('proximité : le voisin garde la moitié des points, un lieu lointain rien', () => {
+  const [g, q] = ask15('pays', 'FRA');
+  assert.ok(neighbours('poly', 'FRA', 'DEU'));
+  assert.ok(!neighbours('poly', 'FRA', 'POL'));
+  assert.equal(closeness(g, q, 'DEU', [13, 52]).part, 0.5);
+  assert.equal(closeness(g, q, 'BRA', [-47, -22]).part, 0, 'la Guyane ne rend pas Rio proche');
+  assert.equal(closeness(g, q, 'JPN', [138, 36]).part, 0);
+  const [m, s] = ask15('metro', build15('metro', zones15('metro')[0].id, 'normal').questions[0].id);
+  assert.ok(closeness(m, s, 'x', [2.35, 48.86]).km < 40);
+});
+test('points : une erreur proche vaut moins que la même réponse juste', () => {
+  const o = { seconds: 5, r: 0.5 };
+  assert.ok(pts15({ ...o, ok: true }) > pts15({ ...o, ok: false, part: 0.5 }));
+  assert.ok(pts15({ ...o, ok: false, part: 0.5 }) > pts15({ ...o, ok: false, part: 0.25 }));
+  assert.equal(pts15({ ...o, ok: false }), 0);
+  assert.equal(pts15({ ...o, ok: false, part: 0 }), 0);
+});
+test('Arcade : sans fin, dans tous les modes, sans répétition rapprochée', () => {
+  for (const mode of MODES15) {
+    const run = makeRun(mode, zones15(mode)[0].id, 'arcade', {});
+    assert.equal(run.lives, LIVES);
+    const ids = Array.from({ length: 120 }, (_, i) => run.at(i).q.id);
+    assert.equal(new Set(ids.slice(0, 50)).size, 50, mode);
+    for (let i = 1; i < ids.length; i++) assert.notEqual(ids[i], ids[i - 1], mode + ' ' + i);
+  }
+});
+test('Grand mélange : 10 questions, seulement les modes cochés, tous différents si possible', () => {
+  const run = makeRun('melange', '', 'quiz', {});
+  assert.equal(run.total, MIXED);
+  const kinds = Array.from({ length: MIXED }, (_, i) => run.at(i).game).map((g) => g.diff === 'souverainete' ? 'souverainete' : g.mode);
+  assert.equal(new Set(kinds).size, Math.min(MIXED, PICKS.length));
+  const two = makeRun('melange', '', 'arcade', {}, ['drapeau', 'metro']);
+  for (let i = 0; i < 60; i++) assert.ok(['drapeau', 'metro'].includes(two.at(i).game.mode));
+  const one = makeRun('melange', '', 'quiz', {}, ['souverainete']);
+  assert.equal(new Set(Array.from({ length: 10 }, (_, i) => one.at(i).q.id)).size, 10);
+});
+test('repères : présents sur demande, sans rivières en mode Fleuves', () => {
+  for (const mode of MODES15) {
+    const g = build15(mode, zones15(mode)[0].id, 'facile');
+    assert.ok(!scene15(g, []).layers.some((l) => l.id === 'gr'));
+    const on = scene15(g, [], true).layers.map((l) => l.id);
+    if (mode === 'fleuve') assert.ok(!on.includes('ge') && on.includes('gr'));
+    if (mode === 'pays') assert.ok(on.includes('ge') && on.includes('gr') && on.includes('gl'));
+  }
+});

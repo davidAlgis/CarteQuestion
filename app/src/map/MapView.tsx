@@ -11,10 +11,10 @@ const STYLE: any = { version: 8, sources: {}, layers: [{ id: 'sea', type: 'backg
 const android = Platform.OS === 'android';
 
 /** Android et iOS : MapLibre Native. */
-export default memo(function MapView({ game, land, marks, home, focus, label, group, onTap }: MapProps) {
+export default memo(function MapView({ game, land, guides, marks, home, focus, label, group, onTap }: MapProps) {
   const map = useRef<MapRef>(null), cam = useRef<CameraRef>(null);
   const [ready, setReady] = useState(false);
-  const s = useMemo(() => scene(game, land), [game, land]);
+  const s = useMemo(() => scene(game, land, guides), [game, land, guides]);
   const hi = useMemo(() => s.hi(marks), [s, marks]);
   const center = useRef<Pt>(home.center);
   const first = useRef(true);
@@ -36,7 +36,8 @@ export default memo(function MapView({ game, land, marks, home, focus, label, gr
     if (!d || !map.current || Date.now() - d.t > 450 || Math.hypot(n.pageX - d.x, n.pageY - d.y) > 12) return;
     try {
       const [p, z] = await Promise.all([map.current.unproject([n.pageX, n.pageY]), map.current.getZoom()]);
-      onTap(s.hit([wrap(p[0]), p[1]], z, grp.current));
+      const at: Pt = [wrap(p[0]), p[1]];
+      onTap(s.hit(at, z, grp.current), at);
     } catch { /* carte pas encore prête */ }
   };
   return (
@@ -47,13 +48,14 @@ export default memo(function MapView({ game, land, marks, home, focus, label, gr
         onRegionDidChange={(e) => { center.current = e.nativeEvent.center as Pt; }}
         onPress={android ? undefined : async (e) => {
           const [lng, lat] = (e.nativeEvent as any).lngLat as Pt;
-          onTap(s.hit([wrap(lng), lat], await map.current!.getZoom(), grp.current));
+          const at: Pt = [wrap(lng), lat];
+          onTap(s.hit(at, await map.current!.getZoom(), grp.current), at);
         }}
       >
         <Camera ref={cam} initialViewState={{ center: home.center, zoom: home.zoom }} minZoom={0} maxZoom={s.maxZoom} />
         {Object.entries(s.sources).map(([id, data]) => (
           <GeoJSONSource key={id} id={id} data={(id === 'hi' ? hi : data) as any} tolerance={0.5} maxzoom={s.detail[id] ?? 7} buffer={32}>
-            {s.layers.filter((l) => l.source === id).map((l) => <Layer key={l.id} id={l.id} type={l.type as any} paint={l.paint as any} layout={l.layout as any} filter={l.filter} />)}
+            {s.layers.filter((l) => l.source === id).map((l) => <Layer key={l.id} id={l.id} type={l.type as any} paint={l.paint as any} layout={l.layout as any} filter={l.filter} minzoom={l.minzoom} />)}
           </GeoJSONSource>
         ))}
         {label ? <Marker key={label.text} lngLat={[near(label.pt[0], (focus ?? home).center[0]), label.pt[1]]} anchor="bottom"><MapLabel text={label.text} ok={label.ok} /></Marker> : null}

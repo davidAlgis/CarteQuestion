@@ -6,12 +6,14 @@ import { C, mix } from '../theme';
 import type { Group, Pt, Zone } from '../types';
 
 export type Marks = { sel: string | null; good: string[]; bad: string[] };
-export type LayerDef = { id: string; source: string; type: 'fill' | 'line' | 'circle'; paint: Record<string, any>; layout?: Record<string, any>; filter?: any };
+export type LayerDef = { id: string; source: string; type: 'fill' | 'line' | 'circle'; paint: Record<string, any>; layout?: Record<string, any>; filter?: any; minzoom?: number };
 export type MapProps = {
+  /** Affiche routes, rivières et lacs. */ guides: boolean;
   game: Game; land: string[]; marks: Marks; home: View; focus: View | null; label: { pt: Pt; text: string; ok: boolean } | null;
   /** Groupe attendu : dans un mélange, on touche soit une région française, soit un département. */
   group?: Group;
-  onTap: (id: string | null) => void;
+  /** Lieu touché, et endroit exact du doigt. */
+  onTap: (id: string | null, at: Pt) => void;
 };
 
 const OWNER: Record<Group, string> = { US: 'USA', DE: 'DEU', AU: 'AUS', CA: 'CAN', FRR: 'FRA', FRD: 'FRA', EN: '', IT: 'ITA', ES: 'ESP' };
@@ -28,7 +30,7 @@ export const warm = () => (world ??= shapes(geo('monde')));
  * Tout ce que la carte doit dessiner et comprendre pour une partie donnée.
  * Le fond ne change jamais pendant la partie : seule la petite source « hi » (lieux en surbrillance) est mise à jour.
  */
-export function scene(game: Game, land: string[]) {
+export function scene(game: Game, land: string[], guides = false) {
   const act = new Set(game.active), { kind } = game;
   const sources: Record<string, string> = { world: GEOTXT.monde };
   let hit: (tap: Pt, z: number, group?: Group) => string | null;
@@ -42,7 +44,8 @@ export function scene(game: Game, land: string[]) {
     sources.adm = GEOTXT.divisions;
     if (mode === 'alsace') { sources.base = GEOTXT.alsace; detail.base = 11; }
     if (city) { sources.base = GEOTXT.paris; detail.base = 14; }
-    if (mode === 'rues') { sources.trame = GEOTXT.trame; detail.trame = 13; sources.rivers = GEOTXT.rues; detail.rivers = 14; }
+    if (mode === 'rues' || (guides && mode === 'metro')) { sources.trame = GEOTXT.trame; detail.trame = 13; }
+    if (mode === 'rues') { sources.rivers = GEOTXT.rues; detail.rivers = 14; }
     if (mode === 'metro') { sources.metro = GEOTXT.metro; detail.metro = 13; }
     if (kind === 'street') {
       fc = only(geo('rues'), act);
@@ -86,6 +89,9 @@ export function scene(game: Game, land: string[]) {
     pts = CITIES.filter((c) => act.has(c.id)).map((c) => ({ id: c.id, pt: c.pt }));
     hit = (t, z) => hitDot(t, z, pts, 32)?.id ?? null;
   }
+  const local = spot || mode === 'dept';
+  // Autour de Paris, ces tracés seraient trop grossiers : le plan des rues et la Seine suffisent.
+  if (guides && !city) { sources.guides = local ? GEOTXT.reperesfr : GEOTXT.reperes; detail.guides = local ? 9 : 7; }
   if (pts.length) sources.dots = dots(pts);
 
   const line = kind === 'river' || kind === 'street', poly = kind === 'poly', town = kind === 'city' || (kind === 'spot' && mode !== 'metro'), on = isIn(land), off = hide.length ? ['!', isIn(hide)] : ['!', on];
@@ -124,6 +130,18 @@ export function scene(game: Game, land: string[]) {
       { id: 'adml', source: 'adm', type: 'line', filter: thin, paint: { 'line-color': mix(C.cream, C.ink, both ? 0.6 : 0.75), 'line-width': 0.9 } });
     if (both && got) L.push({ id: 'admf', source: 'adm', type: 'fill', filter: ['all', ['==', ['get', 'g'], 'FRR'], got], paint: { 'fill-color': C.green, 'fill-opacity': 0.35 } });
     if (both) L.push({ id: 'admr', source: 'adm', type: 'line', filter: ['==', ['get', 'g'], 'FRR'], paint: { 'line-color': C.ink, 'line-width': 1.8 } });
+  }
+  if (sources.guides) {
+    // Repères : discrets, sous les lieux à trouver. Pas de rivières quand ce sont elles qu'on cherche.
+    const is = (x: string, k: number) => ['all', ['==', ['get', 't'], x], ['==', ['get', 'k'], k]], road = mix(C.cream, C.shadow, 0.6), far = local ? 6.5 : 3.2;
+    const wide = (a: number, b: number) => ['interpolate', ['linear'], ['zoom'], local ? 5 : 1, a, local ? 10 : 7, b];
+    L.push({ id: 'gl', source: 'guides', type: 'fill', filter: is('l', 1), paint: { 'fill-color': C.sky, 'fill-antialias': false } });
+    if (kind !== 'river') L.push(
+      { id: 'ge', source: 'guides', type: 'line', filter: is('e', 1), layout: round, paint: { 'line-color': C.sky, 'line-width': wide(local ? 1.4 : 1, 3.2) } },
+      { id: 'ge2', source: 'guides', type: 'line', minzoom: far, filter: is('e', 2), layout: round, paint: { 'line-color': C.sky, 'line-width': wide(local ? 0.9 : 0.6, 2.2) } });
+    L.push(
+      { id: 'gr', source: 'guides', type: 'line', filter: is('r', 1), layout: round, paint: { 'line-color': road, 'line-width': wide(local ? 0.9 : 0.45, 2) } },
+      { id: 'gr2', source: 'guides', type: 'line', minzoom: far + 0.6, filter: is('r', 2), layout: round, paint: { 'line-color': road, 'line-width': wide(0.4, 1.2) } });
   }
   if (sources.sov) L.push(
     { id: 'sov', source: 'sov', type: 'fill', paint: { 'fill-color': C.gold, 'fill-antialias': false } },

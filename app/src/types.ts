@@ -1,8 +1,12 @@
 export type Lang = 'fr' | 'en';
 export type Mode = 'drapeau' | 'capitale' | 'pays' | 'fleuve' | 'devise' | 'ville' | 'dept' | 'usa' | 'mix' | 'pref' | 'sspref' | 'villefr' | 'alsace' | 'rues' | 'metro';
 /** Entrées du menu : un mode, ou un dossier de sous-modes. */
-export type Entry = Mode | 'france';
+export type Entry = Mode | 'france' | 'melange';
+/** Ce qu'on peut cocher dans le Grand mélange. */
+export type Pick = Mode | 'souverainete';
 export type Diff = 'facile' | 'normal' | 'difficile' | 'souverainete';
+/** Façon de jouer : un niveau, l'Arcade (jusqu'à 3 erreurs) ou le quiz du Grand mélange. */
+export type Level = Diff | 'arcade' | 'quiz';
 export type L10n = { fr: string; en: string };
 export type Pt = [number, number];
 export type Country = { id: string; n: L10n; cap: L10n; pop: number; area: number; cur: string[]; pt: Pt; small: boolean; r: number; rc: number };

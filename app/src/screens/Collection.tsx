@@ -31,7 +31,7 @@ export function Collection({ mode, reg }: { mode: Mode; reg: string }) {
   const place = q && ok ? nameOf(game.kind, sel!, lang) : '', name = q ? q.label[lang] : '';
   return (
     <View style={{ flex: 1, backgroundColor: C.sky, overflow: 'hidden' }}>
-      <MapView game={game} land={land} marks={marks} home={home} focus={null} label={null} onTap={onTap} />
+      <MapView guides={saved.guides} game={game} land={land} marks={marks} home={home} focus={null} label={null} onTap={onTap} />
       <View pointerEvents="box-none" style={{ position: 'absolute', top: ins.top + 10, left: 14, right: 14, flexDirection: 'row', gap: 12, justifyContent: 'center' }}>
         <Press label={t.back} onPress={() => go({ s: 'diff', mode, reg })} radius={18} inner={{ width: 50, height: 48, alignItems: 'center', justifyContent: 'center' }}><Icon g="back" /></Press>
         <View style={{ flex: 1, maxWidth: 498, backgroundColor: C.paper, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8, gap: 5 }}>

@@ -11,13 +11,13 @@ import { Icon } from './Icons';
 const nd = !isWeb;
 
 /** Bouton « touche de clavier » : s'enfonce puis rebondit. */
-export function Press({ children, onPress, color = C.paper, edge = C.shadow, style, inner, disabled, label, radius = 22, depth = 5 }: {
-  children: ReactNode; onPress: () => void; color?: string; edge?: string; style?: StyleProp<ViewStyle>; inner?: StyleProp<ViewStyle>; disabled?: boolean; label: string; radius?: number; depth?: number;
+export function Press({ children, onPress, color = C.paper, edge = C.shadow, style, inner, disabled, checked, label, radius = 22, depth = 5 }: {
+  children: ReactNode; onPress: () => void; color?: string; edge?: string; style?: StyleProp<ViewStyle>; inner?: StyleProp<ViewStyle>; disabled?: boolean; /** Case à cocher. */ checked?: boolean; label: string; radius?: number; depth?: number;
 }) {
   const v = useRef(new Animated.Value(0)).current;
   const to = (n: number) => Animated.spring(v, { toValue: n, useNativeDriver: nd, speed: n ? 60 : 16, bounciness: n ? 0 : 16 }).start();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} style={[{ opacity: disabled ? 0.45 : 1 }, style]}
+    <Pressable accessibilityRole={checked === undefined ? 'button' : 'checkbox'} aria-checked={checked} accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, ...(checked !== undefined && { checked }) }} disabled={disabled} style={[{ opacity: disabled ? 0.45 : 1 }, style]}
       onPressIn={() => to(1)} onPressOut={() => to(0)} onPress={() => { play('tap'); buzz('tap'); onPress(); }}>
       <View style={{ backgroundColor: edge, borderRadius: radius, flexGrow: 1 }}>
         <Animated.View style={[{ backgroundColor: color, borderRadius: radius, flexGrow: 1, marginBottom: depth, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, depth] }) }] }, inner]}>{children}</Animated.View>

@@ -1,6 +1,6 @@
 import Svg, { Circle, Ellipse, G, Line, Path, Rect } from 'react-native-svg';
 import { C } from '../theme';
-import type { Diff, Entry } from '../types';
+import type { Entry, Level } from '../types';
 
 export function ModeArt({ m, size = 92 }: { m: Entry; size?: number }) {
   const ink = { stroke: C.ink, strokeWidth: 3, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
@@ -56,6 +56,10 @@ export function ModeArt({ m, size = 92 }: { m: Entry; size?: number }) {
       {m === 'mix' && <G {...ink}>
         <Path d="M12 12H48V24c10-6 16 14 0 10V48H36c6-10-14-16-10 0H12z" fill={C.coral} /><Path d="M48 12H88V48H76c6 10-14 16-10 0H48V34c16 4 10-16 0-10z" fill={C.gold} /><Path d="M12 48H26c-4-16 16-10 10 0H48V62c-10-6-16 14 0 10V88H12z" fill={C.green} /><Path d="M48 48H66c-4 16 16 10 10 0H88V88H48V72c-16 4-10-16 0-10z" fill={C.sky} />
       </G>}
+      {m === 'melange' && <G {...ink}>
+        <Path d="M38 40L68 28 92 50 82 82 50 90 32 68z" fill={C.sky} /><Path d="M38 40L62 58 92 50M62 58L50 90" fill="none" /><Circle cx="66" cy="42" r="3.500" fill={C.ink} /><Circle cx="72" cy="70" r="3.500" fill={C.ink} /><Circle cx="47" cy="66" r="3.500" fill={C.ink} />
+        <Rect x="10" y="12" width="42" height="42" rx="9" fill={C.gold} transform="rotate(-10 31 33)" /><Circle cx="21" cy="25" r="4" fill={C.ink} /><Circle cx="31" cy="33" r="4" fill={C.ink} /><Circle cx="41" cy="41" r="4" fill={C.ink} />
+      </G>}
       {m === 'ville' && <G {...ink}>
         <Rect x="12" y="44" width="22" height="42" rx="2" fill={C.coral} /><Rect x="34" y="16" width="28" height="70" rx="2" fill={C.paper} /><Rect x="62" y="36" width="26" height="50" rx="2" fill={C.sky} />
         <Path d="M42 28v5M53 28v5M42 43v5M53 43v5M42 58v5M53 58v5M20 54v5M20 68v5M70 48v5M80 48v5M70 64v5M80 64v5" stroke={C.gold} strokeWidth={5} /><Path d="M6 87H94" />
@@ -64,11 +68,13 @@ export function ModeArt({ m, size = 92 }: { m: Entry; size?: number }) {
   );
 }
 
-export function DiffArt({ d, size = 70 }: { d: Diff; size?: number }) {
+export function DiffArt({ d, size = 70 }: { d: Level; size?: number }) {
   const ink = { stroke: C.ink, strokeWidth: 3, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100"><G {...ink}>
       {d === 'facile' && <><Path d="M10 84c10-26 70-26 80 0z" fill={C.green} /><Path d="M50 64V40" fill="none" /><Path d="M50 46c-4-16-18-18-26-16 1 12 12 20 26 16zM50 40c2-16 16-20 26-18 0 12-10 20-26 18z" fill={C.tea} /></>}
+      {d === 'arcade' && <><Path d="M14 66H86V84a4 4 0 01-4 4H18a4 4 0 01-4-4z" fill={C.coral} /><Path d="M46 66V36" fill="none" strokeWidth={7} /><Circle cx="46" cy="26" r="15" fill={C.gold} /><Ellipse cx="72" cy="64" rx="9" ry="6" fill={C.teal} /></>}
+      {d === 'quiz' && <><Path d="M14 16H86a6 6 0 016 6V62a6 6 0 01-6 6H52L32 86V68H14a6 6 0 01-6-6V22a6 6 0 016-6z" fill={C.paper} /><Path d="M38 34c0-14 24-14 24 0 0 9-12 8-12 16M50 58v1" fill="none" strokeWidth={6} /></>}
       {d === 'normal' && <><Path d="M8 84L42 34 60 60 68 50 92 84z" fill={C.gold} /><Path d="M42 34V14" fill="none" /><Path d="M42 14l16 6-16 6z" fill={C.red} /></>}
       {d === 'difficile' && <><Path d="M6 86L36 40 50 58 66 14 94 86z" fill={C.coral} /><Path d="M66 14l11 28-8 6-6-6-7 3z" fill={C.paper} /><Path d="M14 22c5-8 16-7 18 1 8-1 9 10 1 10H14c-8 0-8-10 0-11z" fill={C.sky} /></>}
       {d === 'souverainete' && <><Path d="M14 30l22-10 28 10 22-10v52L64 84 36 72 14 82z" fill={C.paper} /><Path d="M36 20v52M64 30v54" fill="none" strokeDasharray="1 9" strokeWidth={5} stroke={C.red} /><Path d="M42 44c0-12 18-12 18 0 0 8-9 7-9 15M51 69v1" fill="none" strokeWidth={6} /></>}
@@ -76,7 +82,7 @@ export function DiffArt({ d, size = 70 }: { d: Diff; size?: number }) {
   );
 }
 
-export type Glyph = 'back' | 'close' | 'sound' | 'mute' | 'next' | 'star' | 'check' | 'cross' | 'clock' | 'lock' | 'pause' | 'plus' | 'minus' | 'home';
+export type Glyph = 'back' | 'close' | 'sound' | 'mute' | 'next' | 'star' | 'check' | 'cross' | 'clock' | 'lock' | 'pause' | 'heart' | 'map' | 'plus' | 'minus' | 'home';
 export function Icon({ g, size = 24, color = C.ink }: { g: Glyph; size?: number; color?: string }) {
   const p = { stroke: color, strokeWidth: 2.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
@@ -84,6 +90,8 @@ export function Icon({ g, size = 24, color = C.ink }: { g: Glyph; size?: number;
       {g === 'back' && <Path {...p} d="M15 5l-7 7 7 7" />}
       {g === 'next' && <Path {...p} d="M9 5l7 7-7 7" />}
       {(g === 'close' || g === 'cross') && <Path {...p} d="M6 6l12 12M18 6L6 18" />}
+      {g === 'heart' && <Path d="M12 20.500C5 15 2.500 11.500 2.500 8a5 5 0 019.500-2.300A5 5 0 0121.500 8c0 3.500-2.500 7-9.500 12.500z" fill={color} />}
+      {g === 'map' && <Path {...p} d="M3 6l6-2.500 6 2.500 6-2.500V18l-6 2.500L9 18l-6 2.500zM9 3.500V18M15 6v14.500" />}
       {g === 'pause' && <Path {...p} d="M8.500 6v12M15.500 6v12" />}
       {g === 'check' && <Path {...p} d="M5 13l5 5L19 7" />}
       {(g === 'sound' || g === 'mute') && <Path {...p} fill={color} d="M4 10v4h3l5 4V6L7 10z" />}

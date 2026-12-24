@@ -1,4 +1,5 @@
-import type { Best } from '../store';
+import type { Best, Saved } from '../store';
+import type { Mode } from '../types';
 
 /** Mémoire d'un mode : nombre de parties jouées, et pour chaque lieu posé : partie x 4 + trouvé (1) + à revoir (2). */
 export type Mem = { g: number; s: Record<string, number> };
@@ -16,6 +17,14 @@ export function learn(m: Mem | undefined, seen: Seen): { mem: Mem; fresh: number
   let fresh = 0;
   for (const [id, ok] of seen) { if (ok && !(s[id] & 1)) fresh++; s[id] = g * 4 + (ok || s[id] & 1 ? 1 : 0) + (ok ? 0 : 2); }
   return { mem: { g, s }, fresh };
+}
+
+/** Range les lieux posés dans la collection de leur mode. */
+export function learnAll(col: Saved['col'], seen: [Mode, string, boolean][]): { col: Saved['col']; fresh: number } {
+  const out = { ...col };
+  let fresh = 0;
+  for (const m of new Set(seen.map((x) => x[0]))) { const l = learn(col[m], seen.filter((x) => x[0] === m).map((x): [string, boolean] => [x[1], x[2]])); out[m] = l.mem; fresh += l.fresh; }
+  return { col: out, fresh };
 }
 
 /** Seuils de bonnes réponses pour le bronze, l'argent et l'or. */

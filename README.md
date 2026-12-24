@@ -1,6 +1,6 @@
 # CarteQuestion
 
-Quiz de géographie sur carte : drapeaux, capitales, pays, fleuves, devises, villes, France, États américains et un grand mélange d'États et de régions. Français et anglais, hors ligne.
+Quiz de géographie sur carte : drapeaux, capitales, pays, fleuves, devises, villes, France, États américains, régions des États et un Grand mélange à composer. Français et anglais, hors ligne.
 
 ## Contenu du dépôt
 Seuls les fichiers écrits à la main sont versionnés. Cartes, données, images, sons, polices, APK et page web se recréent avec les commandes ci-dessous.
@@ -15,7 +15,7 @@ Seuls les fichiers écrits à la main sont versionnés. Cartes, données, images
 | `Couleurs.md` | palette de départ |
 
 ## Reconstruire
-Il faut Node.js 22, et une connexion pour la première étape (environ 250 Mo de sources).
+Il faut Node.js 22, et une connexion pour la première étape (environ 300 Mo de sources).
 ```bash
 cd app
 npm ci
@@ -44,6 +44,7 @@ Les données viennent de services vivants (Wikidata, INSEE, Ville de Paris…) :
 | Normal | 25 | 35 % connus, 45 % moyens, 20 % rares |
 | Difficile | 50 | 10 % connus, 35 % moyens, 55 % rares |
 | Souveraineté (mode Pays seulement) | 36 | lieux contestés ou non reconnus |
+| Arcade | jusqu'à 3 erreurs | de plus en plus rares |
 
 20 secondes par question. Une première touche met le lieu en surbrillance, une seconde sur le même lieu valide ; un lieu choisi mais non validé à la fin du temps compte comme une erreur.
 Chaque mode se joue sur une seule carte : on choisit le mode, puis le niveau.
@@ -51,7 +52,10 @@ Le bouton pause arrête le chrono et cache la carte.
 Chaque lieu trouvé entre dans la collection du mode, même si la partie est abandonnée. Le menu affiche la part de lieux trouvés, et « Ma collection » les montre sur la carte. Les lieux contestés n'en font pas partie.
 Une partie vise 60 % de lieux jamais posés, 25 % de lieux ratés et 15 % de révision. Elle évite de concentrer les questions sur un continent ou un pays.
 Chaque niveau donne une médaille selon le meilleur score : bronze à 50 %, argent à 75 %, or à 90 %.
-Le score est le nombre de bonnes réponses. Un bonus séparé tient compte de la rareté (×1 à ×3) et de la rapidité (×0,5 à ×1).
+Le score d'un niveau est le nombre de bonnes réponses. Les points, comptés à part, font le record en Arcade et dans le Grand mélange : 100 par bonne réponse, selon la rareté (×1 à ×3) et la rapidité (×0,5 à ×1).
+Une erreur proche rapporte des points : la moitié pour un voisin ou un lieu tout près, un quart pour un lieu pas trop loin. Les distances dépendent de la carte (`app/src/logic/proximity.ts`). Elle reste une erreur, y compris en Arcade.
+Le Grand mélange se compose en cochant les modes voulus, puis se joue en quiz de 10 questions ou en Arcade.
+Les repères (routes, rivières, lacs) s'activent dans le menu ou pendant la pause. Le mode Fleuves n'affiche pas les rivières ; à Paris, les repères sont la Seine et le plan des rues.
 La notoriété vient des consultations de Wikipédia (QRank), tempérées par la population pour les pays et les villes, par la longueur pour les fleuves.
 
 ## Choix à connaître
@@ -65,7 +69,7 @@ La notoriété vient des consultations de Wikipédia (QRank), tempérées par la
   - Rues de Paris : les 400 voies les plus consultées sur Wikipédia. Longueurs officielles de la Ville.
   - Métro de Paris : toutes les stations du réseau, ligne 18 comprise. Les correspondances comptent dans la notoriété.
 - Sur ces cartes, les questions et les points voisins sont choisis pour ne pas se chevaucher au départ ; au plus 100 lieux sont affichés (sauf Préfectures).
-- Grand mélange : États américains (et Washington), allemands et australiens, provinces canadiennes, 13 régions et 96 départements de métropole, régions anglaises et italiennes, 17 communautés espagnoles. La carte se place sur le pays de la question.
+- Régions des États : États américains (et Washington), allemands et australiens, provinces canadiennes, 13 régions et 96 départements de métropole, régions anglaises et italiennes, 17 communautés espagnoles. La carte se place sur le pays de la question.
 - Les textes des lieux contestés sont dans `donnees/contestes.mjs`, les régions dans `donnees/regions.mjs`.
 
 ## Sources
