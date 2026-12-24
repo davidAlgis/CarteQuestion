@@ -25,10 +25,10 @@ const SHOW = { good: 4.5, bad: 7 };
 export function Play({ mode, reg, diff, code }: { mode: Mode | 'melange'; reg: string; diff: Level; code?: string }) {
   const { t, lang, w, h, go, saved, update } = useApp();
   const ins = useSafeAreaInsets();
-  const { run, foe, shared } = useMemo(() => {
+  const { run, foe, shared, round } = useMemo(() => {
     const d = code ? decode(code) : null;
-    if (d && typeof d === 'object') return { run: makeRun(d.mode, d.level, {}, d.picks, d.seed, d.legs), foe: d.foe, shared: true };
-    return { run: makeRun(mode, diff, saved.col, chosen(saved)), foe: undefined, shared: false };
+    if (d && typeof d === 'object') return { run: makeRun(d.mode, d.level, {}, d.picks, d.seed, d.legs), foe: d.foe, shared: true, round: d.round };
+    return { run: makeRun(mode, diff, saved.col, chosen(saved)), foe: undefined, shared: false, round: 1 };
   }, []);
   const pad = { t: ins.top + 78, b: ins.bottom + 206, s: 14 };
 
@@ -81,7 +81,7 @@ export function Play({ mode, reg, diff, code }: { mode: Mode | 'melange'; reg: s
   const next = useCallback(() => {
     if (run.total === null ? out.current.filter((o) => !o.ok).length < run.lives! : i + 1 < run.total) { used.current = 0; setSel(null); setAns(null); setFocus(null); setI(i + 1); return; }
     const res = summary(out.current);
-    go({ s: 'result', mode, reg, diff, res, record: false, code: encode(run.plan(), res), seed: run.plan().seed, shared, foe, seen: learnt(), fresh: 0,
+    go({ s: 'result', mode, reg, diff, res, record: false, code: encode(run.plan(), res), seed: run.plan().seed, shared, round, foe, seen: learnt(), fresh: 0,
       missed: seen().filter((x) => !x.ok).map(({ g, q: x }, k) => ({ id: k + x.id, label: x.label[lang], answer: x.answers.slice(0, 3).map((a) => nameOf(g.kind, a, lang)).join(', ') })) });
   }, [i, lang, saved]);
 
@@ -221,8 +221,8 @@ function Reveal({ ans, game, q, run, fresh, onNext }: { run: boolean; fresh: boo
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: tone, alignItems: 'center', justifyContent: 'center' }}><Icon g={ans.ok ? 'check' : 'cross'} color={C.paper} /></View>
         <View style={{ flex: 1 }}>
-          <T style={{ color: ans.ok ? C.fern : near ? '#B85A00' : C.red, fontFamily: F.mid }} lines={1}>{ans.ok ? (fresh ? t.goodNew : t.good) : ans.hit ? near ?? t.bad : t.late}</T>
-          <T style={{ fontFamily: F.title, fontSize: 20 }} lines={2}>{main}</T>
+          <T style={{ color: ans.ok ? C.fern : near ? '#B85A00' : C.red, fontFamily: F.mid }}>{ans.ok ? (fresh ? t.goodNew : t.good) : ans.hit ? near ?? t.bad : t.late}</T>
+          <T style={{ fontFamily: F.title, fontSize: 20 }}>{main}</T>
         </View>
         {ans.pts ? <Pop from={14}><T style={{ fontFamily: F.title, fontSize: 18, color: ans.ok ? C.fern : '#B85A00' }}>{`+${ans.pts}`}</T></Pop> : null}
         {d.flag ? <Flag id={d.flag} h={36} /> : null}

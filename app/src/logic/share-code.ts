@@ -2,19 +2,21 @@ import { zonesOf } from '../data';
 import type { Best } from '../store';
 import type { Level, Mode, Pick } from '../types';
 import { DIFFS, idsOf, levelsOf, MODES } from './game';
-import { MIXED, modeOf, PICKS, pickOf, type Leg, type Plan } from './run';
+import { MIXED, modeOf, nextRound, PICKS, pickOf, roundOf, type Leg, type Plan } from './run';
 
 /**
  * Code d'une partie : graine, questions et score à battre, serrés en base 64 pour tenir dans un lien.
  * En cas de changement de format, augmenter FORMAT : les anciens codes seront refusés proprement.
  * L'Arcade a son propre numéro : la suite des questions et les points affichés viennent de la graine (4 depuis la 1.8.0).
  * Le quiz du mélange aussi : il dépend de la liste des modes (3 depuis le Liban).
+ * Depuis la 1.9.0, tous les numéros ont changé : les versions d'avant ne savent pas enchaîner les manches et doivent demander une mise à jour.
+ * Les liens de la 1.8.0 restent lisibles.
  */
-const FORMAT = { fixe: 1, quiz: 3, arcade: 4 }, formatOf = (m: Mode | 'melange', l: Level) => (l === 'arcade' ? FORMAT.arcade : m === 'melange' ? FORMAT.quiz : FORMAT.fixe), AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const FORMAT = { fixe: 5, quiz: 6, arcade: 7 }, BEFORE: Record<number, number> = { 5: 1, 6: 3, 7: 4 }, formatOf = (m: Mode | 'melange', l: Level) => (l === 'arcade' ? FORMAT.arcade : m === 'melange' ? FORMAT.quiz : FORMAT.fixe), AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const LEVELS: Level[] = [...DIFFS, 'arcade', 'quiz'], /** L'ordre compte : un nouveau mode s'ajoute à la fin, pour que les anciens liens restent lisibles. */
   ALL: (Mode | 'melange')[] = [...MODES.slice(0, 15), 'melange', ...MODES.slice(15)];
 const MAX_LEGS = 127, MAX_IDS = 63;
-export type Shared = Plan & { /** Score de la personne qui partage, absent quand la partie est envoyée avant d'être jouée. */ foe?: Best };
+export type Shared = Plan & { /** Score de la personne qui partage, absent quand la partie est envoyée avant d'être jouée. */ foe?: Best; /** Numéro de manche, absent des liens d'avant la 1.9.0. */ round?: number };
 
 const lists = new Map<Pick, string[]>();
 /** Lieux d'un mode dans un ordre fixe : une question s'écrit par son rang. */
@@ -56,7 +58,8 @@ export function decode(code: string): Shared | 'bad' | 'old' {
   const take = (n: number) => { let v = 0; for (let k = 0; k < n; k++, i++) v = v * 2 + ((AB.indexOf(s[Math.floor(i / 6)] ?? 'A') >> (5 - (i % 6))) & 1); return v; };
   const format = take(4), mode = ALL[take(5)], level = LEVELS[take(3)];
   if (!mode || !level) return 'bad';
-  if (format !== formatOf(mode, level)) return 'old';
+  const now = formatOf(mode, level);
+  if (format !== now && format !== BEFORE[now]) return 'old';
   if ( !(mode === 'melange' ? ['arcade', 'quiz'] : [...levelsOf(mode), 'arcade']).includes(level)) return 'bad';
   if (take(12) !== print(used(mode, level))) return 'old';
   const seed = take(30), foe = { good: take(10), total: take(10), bonus: take(18), time: take(14) }, mixed = mode === 'melange';
@@ -67,5 +70,11 @@ export function decode(code: string): Shared | 'bad' | 'old' {
   }
   if (i > s.length * 6 || !picks.length || !legs.length || legs.some((l) => !l.ids.length || l.ids.length > MAX_IDS || l.ids.includes(undefined as any) || new Set(l.ids).size !== l.ids.length)) return 'bad';
   if (level !== 'arcade' && mixed && legs.length !== MIXED) return 'bad';
-  return { mode, level, seed, picks, legs, foe: foe.total ? foe : undefined };
+  return { mode, level, seed, picks, legs, foe: foe.total ? foe : undefined, round: format === now ? roundOf(seed) : undefined };
+}
+
+/** Code de la manche suivante : le même pour tous ceux qui ont joué celle-ci. */
+export function nextCode(code: string): string | null {
+  const d = decode(code);
+  return typeof d === 'object' ? encode(nextRound(d)) : null;
 }

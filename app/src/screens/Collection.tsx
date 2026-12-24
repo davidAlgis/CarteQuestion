@@ -43,7 +43,7 @@ export function Collection({ mode, reg }: { mode: Mode; reg: string }) {
         <Pop key={sel ?? ''} from={10} style={{ width: '100%', maxWidth: 560 }}>
           <View style={{ backgroundColor: C.paper, borderRadius: 24, borderWidth: 3, borderColor: ok ? C.green : C.ink, padding: 14 }}>
             {d ? <>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><T style={{ flex: 1, fontFamily: F.title, fontSize: 20 }} lines={2}>{place && place !== name ? `${name} · ${place}` : name}</T>{d.flag ? <Flag id={d.flag} h={36} /> : null}</View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><T style={{ flex: 1, fontFamily: F.title, fontSize: 20 }}>{place && place !== name ? `${name} · ${place}` : name}</T>{d.flag ? <Flag id={d.flag} h={36} /> : null}</View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, marginTop: 4 }}>{d.facts.filter((f) => f[1]).map(([k, x]) => <T key={k} style={{ fontSize: 14 }}><T style={{ fontSize: 14, color: C.shadow }}>{k + ' '}</T>{x}</T>)}</View>
             </> : <T style={{ textAlign: 'center' }}>{q ? t.notYet : t.tapCol}</T>}
           </View>

@@ -13,4 +13,4 @@ export function onLink(cb: (url: string) => void): () => void {
   return () => l.remove();
 }
 /** Sur le web seulement : passer de la page à l'application installée. */
-export const openApp: ((code: string) => void) | null = null;
+export const openApp: ((code: string) => Promise<boolean>) | null = null;

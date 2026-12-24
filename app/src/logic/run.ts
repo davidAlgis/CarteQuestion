@@ -1,7 +1,7 @@
 import { zonesOf } from '../data';
 import type { Saved } from '../store';
 import type { Diff, Level, Mode, Pick } from '../types';
-import { EMPTY, learn, type Mem } from './collection';
+import { EMPTY, learn, learnAll, type Mem } from './collection';
 import { layGame, MODES, pickIds, pickRamp, SHOWN, type Game, type Question } from './game';
 
 /** Une question et la carte qui va avec. Tant que `leg` ne change pas, la carte reste la même. */
@@ -24,7 +24,30 @@ export const chosen = (s: Saved) => PICKS.filter((p) => (OPT_IN.includes(p) ? !!
 export const choice = (l: Pick[]): Partial<Saved> => ({ off: PICKS.filter((p) => !OPT_IN.includes(p) && !l.includes(p)), on: OPT_IN.filter((p) => l.includes(p)) });
 /** Graines possibles : 30 bits. */
 export const SEEDS = 2 ** 30;
-export const newSeed = () => Math.floor(Math.random() * SEEDS);
+/** Manches d'une même suite. La graine porte le numéro de manche : ouvrir n'importe laquelle suffit pour retrouver les suivantes. */
+export const ROUNDS = 32;
+const SERIES = 8;
+export const newSeed = () => Math.floor(Math.random() * (SEEDS / ROUNDS)) * ROUNDS;
+export const roundOf = (seed: number) => (seed % ROUNDS) + 1;
+/** Graine de la manche suivante. Après la dernière, une nouvelle suite commence, la même pour tous. */
+const following = (seed: number) => (seed % ROUNDS < ROUNDS - 1 ? seed + 1 : Math.floor(rng(seed, 0)() * (SEEDS / ROUNDS)) * ROUNDS + 1);
+/** Lieux posés dans une partie, sans ceux qui ne se collectionnent pas. En Arcade, on compte 24 questions, quel que soit le parcours des joueurs. */
+const OPENING = 24;
+const posed = (r: Run) => Array.from({ length: r.total ?? OPENING }, (_, i) => r.at(i)).filter((s) => s.game.diff !== 'souverainete').map((s): [Mode, string, boolean] => [s.game.mode, s.q.id, true]);
+/**
+ * Manche suivante d'une partie partagée. Elle ne dépend que du lien, jamais du joueur : tous ceux qui rejouent ont la même.
+ * Les manches précédentes de la même série de 8 sont refaites pour ne pas reposer les mêmes lieux ; la première, choisie d'après
+ * la collection de son auteur, ne peut pas l'être et n'est donc pas prise en compte.
+ */
+export function nextRound(p: Omit<Plan, 'legs'>): Plan {
+  const seed = following(p.seed), at = seed % ROUNDS, first = seed - (at % SERIES) + (at < SERIES ? 1 : 0);
+  let col: Saved['col'] = {};
+  for (let s = first; ; s++) {
+    const r = makeRun(p.mode, p.level, col, p.picks, s), l = posed(r);
+    if (s === seed) return r.plan();
+    col = learnAll(col, l).col;
+  }
+}
 const ramp = (i: number): Diff => (i < 10 ? 'facile' : i < 30 ? 'normal' : 'difficile');
 /** Difficulté de la question i, de 0 à 1 : elle monte à chaque question, jusqu'au maximum à la 40e en Arcade. Le quiz de 10 questions s'arrête aux deux tiers. */
 const level01 = (i: number, arcade: boolean) => Math.min(1, i / (arcade ? 40 : 13));

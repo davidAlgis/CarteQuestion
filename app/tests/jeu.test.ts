@@ -287,7 +287,7 @@ test('Grand mélange : les lieux contestés et les modes difficiles arrivent plu
 });
 test('partage : les anciens liens d’Arcade sont refusés, les autres marchent toujours', () => {
   const a = encode(makeRun('pays', 'arcade', {}).plan()), f = encode(makeRun('pays', 'facile', {}).plan());
-  assert.equal('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'.indexOf(a[0]) >> 2, 4); assert.equal('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'.indexOf(f[0]) >> 2, 1);
+  assert.equal('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'.indexOf(a[0]) >> 2, 7); assert.equal('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'.indexOf(f[0]) >> 2, 5);
   assert.equal(typeof decode('FgOds-3zlAYCgDIAEYCUUYrg6mrbQM-FPA0az'), 'object', 'lien créé avec la 1.6.0');
 });
 
@@ -334,4 +334,42 @@ test('Japon : préfectures et villes au bon endroit', () => {
   assert.equal(new Set(l.map(([id]) => SPOTS[id].n)).size, l.length, 'homonymes');
   assert.ok([...l.map(([id]) => SPOTS[id].n + (SPOTS[id].e ?? '')), ...jp.map((a) => a.n.fr + a.cap!.fr + a.isle!.fr)].every((n) => !/[^\x20-\x7eéèêïôç’'-]/.test(n)), 'lettres absentes de la police');
   for (const m of ['jppref', 'jpville'] as Mode[]) { const y = buildGame(m, zonesOf(m)[0].id, 'normal'), v = scene(y, [], true); assert.ok(v.layers.every((x) => v.sources[x.source])); for (const q of y.questions) assert.ok(details(y, q, 'fr').facts.length >= 3); }
+});
+
+// --- 1.9.0 : manches communes
+import { nextCode } from '../src/logic/share-code';
+import { newSeed, ROUNDS, roundOf } from '../src/logic/run';
+const plan19 = (code: string) => { const x = decode(code); assert.ok(typeof x === 'object'); return x; };
+const play19 = (code: string) => { const x = plan19(code); return makeRun(x.mode, x.level, {}, x.picks, x.seed, x.legs); };
+test('manches : rejouer donne la même suite à tous, où qu’ils arrivent et aussi loin qu’ils aillent', () => {
+  for (const [m, d] of [['pays', 'facile'], ['pays', 'souverainete'], ['ville', 'difficile'], ['usa', 'normal'], ['fleuve', 'arcade'], ['melange', 'quiz'], ['melange', 'arcade']] as [Mode | 'melange', Level][]) {
+    const host = makeRun(m, d, {}); host.at(host.total ? host.total - 1 : 30);
+    let a = encode(host.plan(), res16), b = a;
+    for (let k = 2; k <= 5; k++) {
+      // A va loin et repartage avec son score ; B s'arrête vite et garde le lien reçu.
+      const far = play19(a); far.at(far.total ? far.total - 1 : 70);
+      a = nextCode(encode(far.plan(), { good: k, total: 10, bonus: k, time: k }))!; b = nextCode(b)!;
+      assert.equal(a, b, `${m} ${d} ${k}`); assert.equal(plan19(a).round, k); assert.equal(plan19(a).foe, undefined);
+      const n = far.total ?? 60; assert.deepEqual(see16(play19(a), n), see16(play19(b), n));
+    }
+  }
+});
+test('manches : les lieux changent, la suite ne s’arrête jamais et reste rapide', () => {
+  const ids = (c: string) => play19(c).plan().legs.flatMap((l) => l.ids.map((i) => l.pick + i));
+  for (const [m, d, max] of [['pays', 'facile', 0.05], ['ville', 'normal', 0.05], ['capitale', 'normal', 0.05], ['villefr', 'arcade', 0.1], ['melange', 'quiz', 0.1]] as [Mode | 'melange', Level, number][]) {
+    const h = makeRun(m, d, {}); h.at(9); let c = nextCode(encode(h.plan()))!, two: string[] = [], one: string[] = ids(c), same = 0, n = 0;
+    for (let k = 0; k < 10; k++) { c = nextCode(c)!; const now = ids(c); for (const i of now) { n++; if (one.includes(i) || two.includes(i)) same++; } two = one; one = now; }
+    assert.ok(same / n <= max, `${m} ${d} ${(same / n).toFixed(2)}`);
+  }
+  let worst = 0;
+  for (const [m, d] of [['villefr', 'difficile'], ['melange', 'arcade'], ['pays', 'facile']] as [Mode | 'melange', Level][]) {
+    const x = makeRun(m, d, {}, undefined, 5 * ROUNDS + ROUNDS - 2), c = encode(x.plan()), t = Date.now(), last = nextCode(c)!;
+    worst = Math.max(worst, Date.now() - t);
+    assert.equal(plan19(last).round, ROUNDS); const over = nextCode(last)!; assert.equal(plan19(over).round, 2); assert.equal(over, nextCode(last)); assert.notEqual(over, nextCode(c));
+  }
+  console.log('manche 32 calculée en', worst, 'ms');
+  for (let i = 0; i < 50; i++) assert.equal(roundOf(newSeed()), 1);
+});
+test('liens de la 1.8.0 : encore lisibles, sans numéro de manche', () => {
+  const old = 'EQQRAC94xAcCgE0gF0CVG3ZYbhGBDJiI1AEUz', x = plan19(old); assert.equal(x.round, undefined); assert.equal(nextCode(old), nextCode(old)); assert.equal(typeof plan19(nextCode(old)!).round, 'number');
 });

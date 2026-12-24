@@ -5,6 +5,7 @@ import { useApp, type Route } from '../app-context';
 import { zonesOf } from '../data';
 import { clock, levelName, num } from '../i18n';
 import { medalOf, nextMedal } from '../logic/collection';
+import { nextCode } from '../logic/share-code';
 import { progress } from '../logic/progress';
 import { play } from '../sound';
 import { share } from '../share';
@@ -29,14 +30,16 @@ export function Result({ r }: { r: Extract<Route, { s: 'result' }> }) {
   // Même règle que pour les records : les points en Arcade et en mélange, sinon les bonnes réponses puis les points.
   const duel = r.foe ? duelOf(r.res, r.foe, forPoints) : null;
   const shown = (b: typeof r.res) => (forPoints ? `${num(b.bonus, lang)} ${t.pts}` : `${b.good}/${b.total}`);
-  const [copied, setCopied] = useState(false);
-  const send = async () => { if (await share(t.shareTxt(`${t.modes[r.mode]} · ${levelName(t, r.diff)}`, shown(r.res)), r.code)) setCopied(true); };
+  const [copied, setCopied] = useState(false), [sent, setSent] = useState(false);
+  /** Dès qu'un lien circule, « Rejouer » donne la même manche suivante à tous ceux qui l'ont. */
+  const loop = r.shared || sent, again = () => go({ s: 'game', mode: r.mode, reg, diff: r.diff, n: Date.now(), code: (loop && nextCode(r.code)) || undefined });
+  const send = async () => { setSent(true); if (await share(t.shareTxt(`${t.modes[r.mode]} · ${levelName(t, r.diff)}`, shown(r.res)), r.code)) setCopied(true); };
   useEffect(() => { if (!copied) return; const id = setTimeout(() => setCopied(false), 2500); return () => clearTimeout(id); }, [copied]);
   const line = (k: string, v: string) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 5 }}><T style={{ color: C.slate }}>{k}</T><T style={{ fontFamily: F.bold }}>{v}</T></View>;
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.cream }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingTop: ins.top + 24, paddingBottom: ins.bottom + 24 }}>
       <View style={{ width: '100%', maxWidth: 460, gap: 14 }}>
-        <Pop><T style={[st.soft, { textAlign: 'center' }]}>{`${t.modes[r.mode]} · ${levelName(t, r.diff)}`}</T></Pop>
+        <Pop><T style={[st.soft, { textAlign: 'center' }]}>{`${t.modes[r.mode]} · ${levelName(t, r.diff)}${loop && r.round ? ` · ${t.round} ${r.round}` : ''}`}</T></Pop>
         <Pop i={2}><View style={{ backgroundColor: C.paper, borderRadius: 28, borderWidth: 3, borderColor: C.ink, padding: 22 }}>
           {forPoints || r.shared ? <View style={{ alignItems: 'center' }}><DiffArt d={r.diff} size={64} /></View> : <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 12 }}>{[0, 1, 2].map((k) => <Pop key={k} i={6 + k * 5}><Medal k={k < won ? k + 1 : 0} size={50} /></Pop>)}</View>}
           <Jolt k={done ? 1 : 0} kind="bump" style={{ alignItems: 'center' }}><Confetti k={done && (duel ? duel === 'win' : forPoints ? r.record : ratio >= 0.6) ? 1 : 0} big /><T style={{ fontFamily: F.title, fontSize: 66, lineHeight: 76 }}>{forPoints ? num(n, lang) : `${n}/${r.res.total}`}</T></Jolt>
@@ -54,7 +57,7 @@ export function Result({ r }: { r: Extract<Route, { s: 'result' }> }) {
           <Bar p={p} />
           <T style={{ textAlign: 'center', color: C.slate, fontSize: 13 }}>{`${num(p.done, lang)} / ${num(p.total, lang)} ${t.finished}`}</T>
         </Press></Pop> : r.fresh ? <Pop i={4}><T style={[st.h3, { textAlign: 'center', color: C.fern }]}>{`+${r.fresh} ${t.gainedAll}`}</T></Pop> : null}
-        <Pop i={5}><Press label={t.again} color={C.gold} edge={C.orange} onPress={() => go({ s: 'game', mode: r.mode, reg, diff: r.diff, n: Date.now() })} inner={{ height: 58, alignItems: 'center', justifyContent: 'center' }}><T style={st.h2}>{t.again}</T></Press></Pop>
+        <Pop i={5}><Press label={t.again} color={C.gold} edge={C.orange} onPress={again} inner={{ height: 58, alignItems: 'center', justifyContent: 'center' }}><T style={st.h2}>{t.again}</T></Press>{loop ? <T style={{ textAlign: 'center', color: C.slate, fontSize: 13, marginTop: 6 }}>{t.loop}</T> : null}</Pop>
         <Pop i={6}><Press label={t.share} color={C.tea} onPress={() => void send()} inner={{ height: 54, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' }}><Icon g={copied ? 'check' : 'share'} /><T style={st.h3}>{copied ? t.copied : t.share}</T></Press>{r.shared && !r.foe ? <T style={{ textAlign: 'center', color: C.slate, fontSize: 13, marginTop: 6 }}>{t.exchange}</T> : null}</Pop>
         <Pop i={6}><Press label={t.menu} onPress={() => go({ s: 'menu' })} inner={{ height: 50, alignItems: 'center', justifyContent: 'center' }}><T style={st.h3}>{t.menu}</T></Press></Pop>
         {r.missed.length ? <Pop i={8}><T style={[st.h3, { marginTop: 8 }]}>{t.review}</T>{p || !mode ? <T style={[st.soft, { marginBottom: 6 }]}>{t.comeBack}</T> : null}

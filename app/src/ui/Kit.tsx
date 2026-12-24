@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Animated, Easing, Image, Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { FLAGS } from '../data';
 import { buzz } from '../haptics';
 import { play } from '../sound';
@@ -103,9 +103,25 @@ export function Badge({ p, pct, label, style }: { p: Progress; pct?: boolean; la
 }
 
 /** `fit` réduit le texte pour qu'il tienne : coûteux à mesurer, donc réservé aux rares textes qui en ont besoin. */
-export const T = ({ children, style, lines, fit }: { children: ReactNode; style?: StyleProp<TextStyle>; lines?: number; fit?: boolean }) => (
-  <Text style={[st.t, style]} numberOfLines={lines} adjustsFontSizeToFit={fit} minimumFontScale={fit ? 0.6 : undefined}>{children}</Text>
-);
+type TProps = { children: ReactNode; style?: StyleProp<TextStyle>; lines?: number; fit?: boolean };
+export const T = ({ children, style, lines, fit }: TProps) => (isWeb && lines ? <FitWeb style={style} lines={lines}>{children}</FitWeb>
+  : <Text style={[st.t, style]} numberOfLines={lines} adjustsFontSizeToFit={fit} minimumFontScale={fit ? 0.6 : undefined}>{children}</Text>);
+/** Les navigateurs ne savent pas réduire un texte trop long, ils le coupent : on baisse ici sa taille jusqu'à ce qu'il tienne. */
+function FitWeb({ children, style, lines }: TProps) {
+  const ref = useRef<any>(null), { width } = useWindowDimensions(), size = StyleSheet.flatten([st.t, style])!.fontSize!;
+  useLayoutEffect(() => {
+    let live = true;
+    const shrink = () => {
+      const el = ref.current as { style: { fontSize: string }; scrollHeight: number; clientHeight: number; scrollWidth: number; clientWidth: number } | null;
+      if (!el || !live) return;
+      for (let s = size; s >= size * 0.55; s--) { el.style.fontSize = s + 'px'; if (el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth) break; }
+    };
+    shrink();
+    void (globalThis as any).document?.fonts?.ready.then(shrink);
+    return () => { live = false; };
+  }, [children, size, width]);
+  return <Text ref={ref} style={[st.t, style]} numberOfLines={lines}>{children}</Text>;
+}
 export const st = StyleSheet.create({
   t: { color: C.ink, fontFamily: F.body, fontSize: 15 },
   h1: { fontFamily: F.title, fontSize: 38, letterSpacing: -0.5 },

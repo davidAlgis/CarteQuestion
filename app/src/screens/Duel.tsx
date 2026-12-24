@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { useApp } from '../app-context';
 import { clock, levelName, num } from '../i18n';
-import { decode, encode, findCode } from '../logic/share-code';
+import { decode, encode, findCode, nextCode } from '../logic/share-code';
 import { openApp, share } from '../share';
 import { duelOf, type Best, type Saved } from '../store';
 import { C, F } from '../theme';
@@ -18,7 +18,7 @@ export const invite = (mode: Mode | 'melange', level: Level, col: Saved['col'], 
 /** Partie partagée : on colle un lien, on arrive par un lien ou on vient de créer la partie ; tout le monde a les mêmes questions. */
 export function Duel({ code, host }: { code?: string; host?: boolean }) {
   const { t, lang, go, saved } = useApp();
-  const [text, setText] = useState(''), [copied, setCopied] = useState(false);
+  const [text, setText] = useState(''), [copied, setCopied] = useState(false), [stuck, setStuck] = useState(false);
   const found = code ?? findCode(text), d = useMemo(() => (found ? decode(found) : null), [found]);
   const bad = d === 'old' ? t.codeOld : d === 'bad' || (text.trim() && !found) ? t.codeBad : null, g = d && typeof d === 'object' ? d : null;
   const forPoints = g?.level === 'arcade' || g?.level === 'quiz', mine = g ? saved.duels?.['s' + g.seed] : undefined, verdict = g?.foe && mine ? duelOf(mine, g.foe, forPoints) : null;
@@ -48,14 +48,16 @@ export function Duel({ code, host }: { code?: string; host?: boolean }) {
           <Pop key={found}><View style={{ gap: 14 }}>
             <View style={{ backgroundColor: C.paper, borderRadius: 28, borderWidth: 3, borderColor: C.ink, padding: 22, alignItems: 'center', gap: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><ModeArt m={g.mode} size={84} /><DiffArt d={g.level} size={56} /></View>
-              <T style={[st.h3, { textAlign: 'center' }]}>{t.modes[g.mode]}</T><T style={st.soft}>{levelName(t, g.level)}</T>
+              <T style={[st.h3, { textAlign: 'center' }]}>{t.modes[g.mode]}</T><T style={st.soft}>{`${levelName(t, g.level)}${g.round ? ` · ${t.round} ${g.round}` : ''}`}</T>
               {verdict ? <T style={[st.h2, { marginTop: 10, color: verdict === 'win' ? C.fern : C.ink }]}>{t.duel[verdict]}</T> : null}
               {g.foe || mine ? <View style={{ flexDirection: 'row', gap: 12, marginTop: 10, alignSelf: 'stretch' }}>{mine ? score(t.you, mine) : null}{g.foe ? score(mine ? t.them : t.toBeat, g.foe) : null}</View> : null}
             </View>
             {host || !g.foe ? <Press label={t.send} color={host ? C.gold : C.tea} edge={host ? C.orange : undefined} onPress={() => void send()} inner={row}><Icon g={copied ? 'check' : 'share'} /><T style={st.h3}>{copied ? t.copied : t.send}</T></Press> : null}
             <Press label={mine ? t.again : host ? t.play : t.accept} color={host ? C.tea : C.gold} edge={host ? undefined : C.orange} onPress={start} inner={row}><T style={st.h3}>{mine ? t.again : host ? t.play : t.accept}</T></Press>
-            {openApp && !host ? <Press label={t.openApp} onPress={() => openApp!(found)} inner={row}><T style={st.h3}>{t.openApp}</T><Icon g="next" /></Press> : null}
-            <T style={{ textAlign: 'center', color: C.slate, fontSize: 13 }}>{t.duelTxt}</T>
+            {mine ? <Press label={t.nextRound} color={C.tea} onPress={() => go({ s: 'duel', code: nextCode(found) ?? found })} inner={row}><T style={st.h3}>{t.nextRound}</T><Icon g="next" /></Press> : null}
+            {openApp && !host ? <Press label={t.openApp} onPress={() => { setStuck(false); void openApp!(found).then((ok) => setStuck(!ok)); }} inner={row}><T style={st.h3}>{t.openApp}</T><Icon g="next" /></Press> : null}
+            {stuck ? <T style={{ textAlign: 'center' }}>{t.openFail}</T> : null}
+            <T style={{ textAlign: 'center', color: C.slate, fontSize: 13 }}>{`${t.duelTxt} ${t.loop}`}</T>
           </View></Pop>
         ) : null}
       </View>
