@@ -177,7 +177,7 @@ test('points : une erreur proche vaut moins que la même réponse juste', () => 
 });
 test('Arcade : sans fin, dans tous les modes, sans répétition rapprochée', () => {
   for (const mode of MODES15) {
-    const run = makeRun(mode, zones15(mode)[0].id, 'arcade', {});
+    const run = makeRun(mode, 'arcade', {});
     assert.equal(run.lives, LIVES);
     const ids = Array.from({ length: 120 }, (_, i) => run.at(i).q.id);
     assert.equal(new Set(ids.slice(0, 50)).size, 50, mode);
@@ -185,13 +185,13 @@ test('Arcade : sans fin, dans tous les modes, sans répétition rapprochée', ()
   }
 });
 test('Grand mélange : 10 questions, seulement les modes cochés, tous différents si possible', () => {
-  const run = makeRun('melange', '', 'quiz', {});
+  const run = makeRun('melange', 'quiz', {});
   assert.equal(run.total, MIXED);
   const kinds = Array.from({ length: MIXED }, (_, i) => run.at(i).game).map((g) => g.diff === 'souverainete' ? 'souverainete' : g.mode);
   assert.equal(new Set(kinds).size, Math.min(MIXED, PICKS.length));
-  const two = makeRun('melange', '', 'arcade', {}, ['drapeau', 'metro']);
+  const two = makeRun('melange', 'arcade', {}, ['drapeau', 'metro']);
   for (let i = 0; i < 60; i++) assert.ok(['drapeau', 'metro'].includes(two.at(i).game.mode));
-  const one = makeRun('melange', '', 'quiz', {}, ['souverainete']);
+  const one = makeRun('melange', 'quiz', {}, ['souverainete']);
   assert.equal(new Set(Array.from({ length: 10 }, (_, i) => one.at(i).q.id)).size, 10);
 });
 test('repères : présents sur demande, sans rivières en mode Fleuves', () => {
@@ -202,4 +202,49 @@ test('repères : présents sur demande, sans rivières en mode Fleuves', () => {
     if (mode === 'fleuve') assert.ok(!on.includes('ge') && on.includes('gr'));
     if (mode === 'pays') assert.ok(on.includes('ge') && on.includes('gr') && on.includes('gl'));
   }
+});
+
+// --- 1.6.0 : parties partagées
+import { decode, encode, findCode } from '../src/logic/share-code';
+import { levelsOf as levels16 } from '../src/logic/game';
+import type { Level } from '../src/types';
+
+const res16 = { good: 7, total: 10, time: 93, bonus: 1234 };
+const see16 = (r: ReturnType<typeof makeRun>, n: number) => Array.from({ length: n }, (_, i) => { const s = r.at(i); return [s.q.id, s.leg, s.game.mode, s.game.diff, s.game.active.join()].join('|'); });
+test('partie partagée : mêmes questions et mêmes cartes, quelle que soit la collection', () => {
+  const all: [Mode | 'melange', Level][] = [...MODES15.flatMap((m) => [...levels16(m), 'arcade' as const].map((d): [Mode, Level] => [m, d])), ['melange', 'quiz'], ['melange', 'arcade']];
+  let longest = 0;
+  for (const [m, d] of all) {
+    const col: any = {};
+    if (m !== 'melange') { const g = build15(m, zones15(m)[0].id, 'normal'); col[m] = learn(undefined, g.questions.map((q): [string, boolean] => [q.id, true])).mem; }
+    const a = makeRun(m, d, col), n = a.total ?? 20, mine = see16(a, n), code = encode(a.plan(), res16), x = decode(code);
+    assert.ok(typeof x === 'object', `${m} ${d}`);
+    assert.deepEqual(x.foe, res16);
+    assert.deepEqual(see16(makeRun(x.mode, x.level, {}, x.picks, x.seed, x.legs), n), mine, `${m} ${d}`);
+    if (d === 'arcade') { const more = () => see16(makeRun(x.mode, x.level, {}, x.picks, x.seed, x.legs), 100); assert.deepEqual(more(), more(), 'la suite est la même pour tous'); }
+    const again = makeRun(x.mode, x.level, {}, x.picks, x.seed, x.legs); see16(again, n);
+    assert.equal(encode(again.plan(), res16), code, 'repartager donne le même code');
+    longest = Math.max(longest, code.length);
+  }
+  assert.ok(longest < 200, String(longest));
+});
+test('partie partagée : le mélange garde la sélection', () => {
+  const a = makeRun('melange', 'arcade', {}, ['drapeau', 'metro']); a.at(3);
+  const x = decode(encode(a.plan(), res16)); assert.ok(typeof x === 'object'); assert.deepEqual(x.picks, ['drapeau', 'metro']);
+  const b = makeRun(x.mode, x.level, {}, x.picks, x.seed, x.legs); for (let i = 0; i < 40; i++) assert.ok(['drapeau', 'metro'].includes(b.at(i).game.mode));
+});
+test('codes abîmés : refusés sans planter', () => {
+  const code = encode(makeRun('ville', 'normal', {}).plan(), res16);
+  assert.equal(findCode(`Salut ! https://exemple.fr/x.html#p=${code}\nà toi`), code);
+  assert.equal(findCode(`cartequestion://p/${code}`), code); assert.equal(findCode(` ${code} `), code); assert.equal(findCode('bonjour à tous'), null);
+  for (const c of ['', 'z', 'abc', code.slice(0, -1), code.slice(0, 30), code.slice(1), code + 'A']) assert.equal(decode(c), 'bad', c);
+  for (let i = 0; i < code.length; i++) { const x = code.slice(0, i) + (code[i] === 'A' ? 'B' : 'A') + code.slice(i + 1); assert.equal(typeof decode(x), 'string', String(i)); }
+});
+
+import { duelOf, keepDuel } from '../src/store';
+test('invitation : partie sans score, comparée ensuite', () => {
+  const x = decode(encode(makeRun('pays', 'facile', {}).plan())); assert.ok(typeof x === 'object'); assert.equal(x.foe, undefined);
+  const a = { good: 7, total: 10, time: 60, bonus: 900 }, b = { good: 6, total: 10, time: 60, bonus: 1000 };
+  assert.equal(duelOf(a, b, false), 'win'); assert.equal(duelOf(a, b, true), 'lose'); assert.equal(duelOf(a, a, false), 'tie');
+  let l = keepDuel(undefined, 5, a); assert.equal(keepDuel(l, 5, b), l); for (let i = 10; i < 60; i++) l = keepDuel(l, i, b); assert.equal(Object.keys(l).length, 30); assert.ok(l.s59 && !l.s5);
 });

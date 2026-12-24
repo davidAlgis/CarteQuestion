@@ -82,7 +82,7 @@ export function DiffArt({ d, size = 70 }: { d: Level; size?: number }) {
   );
 }
 
-export type Glyph = 'back' | 'close' | 'sound' | 'mute' | 'next' | 'star' | 'check' | 'cross' | 'clock' | 'lock' | 'pause' | 'heart' | 'map' | 'plus' | 'minus' | 'home';
+export type Glyph = 'back' | 'close' | 'sound' | 'mute' | 'next' | 'star' | 'check' | 'cross' | 'clock' | 'lock' | 'pause' | 'heart' | 'map' | 'share' | 'plus' | 'minus' | 'home';
 export function Icon({ g, size = 24, color = C.ink }: { g: Glyph; size?: number; color?: string }) {
   const p = { stroke: color, strokeWidth: 2.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
@@ -91,6 +91,7 @@ export function Icon({ g, size = 24, color = C.ink }: { g: Glyph; size?: number;
       {g === 'next' && <Path {...p} d="M9 5l7 7-7 7" />}
       {(g === 'close' || g === 'cross') && <Path {...p} d="M6 6l12 12M18 6L6 18" />}
       {g === 'heart' && <Path d="M12 20.500C5 15 2.500 11.500 2.500 8a5 5 0 019.500-2.300A5 5 0 0121.500 8c0 3.500-2.500 7-9.500 12.500z" fill={color} />}
+      {g === 'share' && <><Path {...p} d="M8.200 10.800l7.600-4M8.200 13.200l7.600 4" /><Circle cx="6" cy="12" r="2.800" fill={color} /><Circle cx="18" cy="5.600" r="2.800" fill={color} /><Circle cx="18" cy="18.400" r="2.800" fill={color} /></>}
       {g === 'map' && <Path {...p} d="M3 6l6-2.500 6 2.500 6-2.500V18l-6 2.500L9 18l-6 2.500zM9 3.500V18M15 6v14.500" />}
       {g === 'pause' && <Path {...p} d="M8.500 6v12M15.500 6v12" />}
       {g === 'check' && <Path {...p} d="M5 13l5 5L19 7" />}

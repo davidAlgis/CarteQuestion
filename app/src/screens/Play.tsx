@@ -6,6 +6,7 @@ import { region } from '../data';
 import { buzz } from '../haptics';
 import { closeness, type Close } from '../logic/proximity';
 import { makeRun, PICKS } from '../logic/run';
+import { decode, encode } from '../logic/share-code';
 import { details, nameOf, pointOf } from '../logic/answer';
 import { isFound, learnAll } from '../logic/collection';
 import { bonus, SECONDS, summary, type Game, type Outcome, type Question } from '../logic/game';
@@ -21,10 +22,14 @@ import { Confetti, Flag, Jolt, Pop, Press, st, T } from '../ui/Kit';
 type Answer = { ok: boolean; hit: string | null; right: string; pts: number; close: Close | null };
 const SHOW = { good: 4.5, bad: 7 };
 
-export function Play({ mode, reg, diff }: { mode: Mode | 'melange'; reg: string; diff: Level }) {
+export function Play({ mode, reg, diff, code }: { mode: Mode | 'melange'; reg: string; diff: Level; code?: string }) {
   const { t, lang, w, h, go, saved, update } = useApp();
   const ins = useSafeAreaInsets();
-  const run = useMemo(() => makeRun(mode, reg, diff, saved.col, PICKS.filter((p) => !saved.off?.includes(p))), []);
+  const { run, foe, shared } = useMemo(() => {
+    const d = code ? decode(code) : null;
+    if (d && typeof d === 'object') return { run: makeRun(d.mode, d.level, {}, d.picks, d.seed, d.legs), foe: d.foe, shared: true };
+    return { run: makeRun(mode, diff, saved.col, PICKS.filter((p) => !saved.off?.includes(p))), foe: undefined, shared: false };
+  }, []);
   const pad = { t: ins.top + 78, b: ins.bottom + 170, s: 14 };
 
   const [i, setI] = useState(0);
@@ -69,12 +74,13 @@ export function Play({ mode, reg, diff }: { mode: Mode | 'melange'; reg: string;
   /** Une partie abandonnée n'a pas de score, mais les lieux trouvés restent acquis. */
   const leave = () => {
     if (learnt().length) update({ col: learnAll(saved.col, learnt()).col });
-    go(mode === 'melange' ? { s: 'melange' } : { s: 'diff', mode, reg });
+    go(shared ? { s: 'menu' } : mode === 'melange' ? { s: 'melange' } : { s: 'diff', mode, reg });
   };
 
   const next = useCallback(() => {
     if (run.total === null ? out.current.filter((o) => !o.ok).length < run.lives! : i + 1 < run.total) { used.current = 0; setSel(null); setAns(null); setFocus(null); setI(i + 1); return; }
-    go({ s: 'result', mode, reg, diff, res: summary(out.current), record: false, seen: learnt(), fresh: 0,
+    const res = summary(out.current);
+    go({ s: 'result', mode, reg, diff, res, record: false, code: encode(run.plan(), res), seed: run.plan().seed, shared, foe, seen: learnt(), fresh: 0,
       missed: seen().filter((x) => !x.ok).map(({ g, q: x }, k) => ({ id: k + x.id, label: x.label[lang], answer: x.answers.slice(0, 3).map((a) => nameOf(g.kind, a, lang)).join(', ') })) });
   }, [i, lang, saved]);
 

@@ -55,7 +55,9 @@ Chaque niveau donne une médaille selon le meilleur score : bronze à 50 %, arge
 Le score d'un niveau est le nombre de bonnes réponses. Les points, comptés à part, font le record en Arcade et dans le Grand mélange : 100 par bonne réponse, selon la rareté (×1 à ×3) et la rapidité (×0,5 à ×1).
 Une erreur proche rapporte des points : la moitié pour un voisin ou un lieu tout près, un quart pour un lieu pas trop loin. Les distances dépendent de la carte (`app/src/logic/proximity.ts`). Elle reste une erreur, y compris en Arcade.
 Le Grand mélange se compose en cochant les modes voulus, puis se joue en quiz de 10 questions ou en Arcade.
-Les repères (routes, rivières, lacs) s'activent dans le menu ou pendant la pause. Le mode Fleuves n'affiche pas les rivières ; à Paris, les repères sont la Seine et le plan des rues.
+Chaque partie se partage par un lien, avant ou après avoir joué. Il contient la graine, les questions et le score (`app/src/logic/share-code.ts`) : tout le monde a les mêmes questions et les mêmes cartes, sans serveur. Chacun joue quand il veut ; ouvrir le lien reçu en retour compare les deux scores. Une partie partagée ne donne ni record ni médaille.
+Un lien n'est lisible que par une version du jeu ayant les mêmes lieux : l'adresse de la page web est dans `app/src/share.ts` et `app/src/share.web.ts`.
+Les repères (routes, rivières, lacs) s'activent dans le menu ou pendant la pause. Le mode Fleuves n'affiche pas les rivières ; à Paris, les repères sont la Seine et le plan des rues. Les petites cartes ont un fond plus détaillé, tiré d'OpenStreetMap (`donnees/10-local.mjs`) : forêts, zones bâties, rail et routes secondaires en Alsace, parcs, bois, rail et grands axes à Paris.
 La notoriété vient des consultations de Wikipédia (QRank), tempérées par la population pour les pays et les villes, par la longueur pour les fleuves.
 
 ## Choix à connaître

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import { useApp } from '../app-context';
 import { num } from '../i18n';
@@ -7,21 +8,25 @@ import { C, F } from '../theme';
 import type { Pick } from '../types';
 import { DiffArt, Icon, ModeArt } from '../ui/Icons';
 import { Pop, Press, st, T } from '../ui/Kit';
+import { invite, InviteBox } from './Duel';
 import { Head, Page, useGrid } from './Browse';
 
 /** Grand mélange : on coche ce qu'on veut, puis on lance un quiz de 10 questions ou une Arcade. */
 export function Melange() {
   const { t, lang, go, saved, update } = useApp(), g = useGrid(260, 2, 10);
   const off = new Set(saved.off ?? []), n = PICKS.length - off.size;
+  const [inv, setInv] = useState(false);
+  const open = (d: 'quiz' | 'arcade') => go(inv ? { s: 'duel', code: invite('melange', d, PICKS.filter((p) => !off.has(p))), host: true } : { s: 'game', mode: 'melange', reg: '', diff: d, n: Date.now() });
   const flip = (p: Pick) => { if (!off.delete(p)) off.add(p); update({ off: [...off] }); };
   const best = (d: 'quiz' | 'arcade') => { const b = saved.best[bestKey('melange', '', d)]; return b ? `${t.best} ${num(b.bonus, lang)} ${t.pts}  ·  ${b.good} ${t.found}` : ''; };
   return (
     <Page>
       <Head title={t.modes.melange} sub={t.choose} onBack={() => go({ s: 'menu' })} />
       <View style={{ gap: 14 }}>
+        <InviteBox on={inv} flip={() => setInv(!inv)} />
         {(['quiz', 'arcade'] as const).map((d, i) => (
           <Pop key={d} i={i}>
-            <Press label={t.levels[d]} disabled={!n} color={d === 'quiz' ? C.tea : '#EBDDE8'} onPress={() => go({ s: 'game', mode: 'melange', reg: '', diff: d, n: Date.now() })} inner={{ flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14 }}>
+            <Press label={t.levels[d]} disabled={!n} color={d === 'quiz' ? C.tea : '#EBDDE8'} onPress={() => open(d)} inner={{ flexDirection: 'row', alignItems: 'center', padding: 14, gap: 14 }}>
               <DiffArt d={d} />
               <View style={{ flex: 1 }}>
                 <T style={[st.h2, { fontSize: 21 }]} lines={1} fit>{t.levels[d]}</T><T>{t.levelTxt[d]}</T>

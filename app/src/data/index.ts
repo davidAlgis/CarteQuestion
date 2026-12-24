@@ -27,6 +27,6 @@ const WHOLE = REGIONS.filter((r) => r.kind === 'w');
 export const zonesOf = (m: Mode): Region[] => own.get(m) ?? WHOLE;
 export const FLAGS: Record<string, string> = require('./flags.json');
 /** Cartes en texte GeoJSON : transmises telles quelles à MapLibre, décodées une seule fois pour savoir ce qu'on touche. */
-export const GEOTXT: { monde: string; contestes: string; fleuves: string; divisions: string; alsace: string; paris: string; trame: string; rues: string; metro: string; reperes: string; reperesfr: string } = require('./cartes.json');
+export const GEOTXT: { monde: string; contestes: string; fleuves: string; divisions: string; alsace: string; paris: string; trame: string; rues: string; metro: string; reperes: string; reperesfr: string; localalsace: string; localparis: string } = require('./cartes.json');
 const parsed: Partial<Record<keyof typeof GEOTXT, FeatureCollection>> = {};
 export const geo = (k: keyof typeof GEOTXT): FeatureCollection => (parsed[k] ??= JSON.parse(GEOTXT[k]));

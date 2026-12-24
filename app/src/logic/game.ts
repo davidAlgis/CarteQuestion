@@ -136,27 +136,37 @@ function draw(sorted: Item[], n: number, mode: Mode, reg: string, diff: Diff, me
 
 /** Lieux affichés au maximum sur une carte de points, de fleuves ou de rues. */
 export const SHOWN = 100;
-export function buildGame(mode: Mode, reg: string, diff: Diff, mem: Mem = EMPTY, rnd = Math.random): Game {
-  const { kind, all, active } = items(mode, reg, diff), n = questionCount(mode, reg, diff);
-  const strip = ({ p: _p, co: _co, ct: _ct, ...q }: Item): Question => q;
-  if (diff === 'souverainete') return { mode, region: reg, diff, kind, active, questions: shuffle(all, rnd).slice(0, n).map(strip) };
+/** Choisit les lieux d'une partie, dans l'ordre des questions. */
+export function pickIds(mode: Mode, reg: string, diff: Diff, mem: Mem = EMPTY, rnd = Math.random): string[] {
+  const { all } = items(mode, reg, diff), n = questionCount(mode, reg, diff);
+  if (diff === 'souverainete') return shuffle(all, rnd).slice(0, n).map((x) => x.id);
   const kept = draw([...all].sort((a, b) => a.r - b.r), n, mode, reg, diff, mem, rnd);
   let q: Item[] = [];
   // Facile : ordre libre. Ensuite : du plus connu au plus rare, par paquets mélangés.
   if (diff === 'facile') q = shuffle(kept, rnd); else for (let i = 0; i < kept.length; i += 8) q.push(...shuffle(kept.slice(i, i + 8), rnd));
+  return q.map((x) => x.id);
+}
+/** Tous les lieux d'un mode, dans un ordre qui ne dépend que des données. */
+export const idsOf = (mode: Mode, reg: string, sov: boolean): string[] => items(mode, reg, sov ? 'souverainete' : 'facile').all.map((x) => x.id).sort();
+
+/** Met en place la carte et les questions de lieux déjà choisis. */
+export function layGame(mode: Mode, reg: string, diff: Diff, ids: string[], rnd = Math.random): Game {
+  const { kind, all, active } = items(mode, reg, diff), byId = new Map(all.map((x) => [x.id, x])), kept = ids.map((id) => byId.get(id)!);
+  const strip = ({ p: _p, co: _co, ct: _ct, ...q }: Item): Question => q;
   let shown = active;
   if (!active.length) {
     // Les autres lieux affichés sont des leurres, tirés au sort et jamais collés à une réponse ni du même nom.
-    const on = [...kept], ids = new Set(on.map((x) => x.id)), names = new Set(on.map((x) => x.label.fr)), close = gap(mode, reg), full = mode === 'pref';
+    const on = [...kept], own = new Set(ids), names = new Set(on.map((x) => x.label.fr)), close = gap(mode, reg), full = mode === 'pref';
     for (const x of shuffle(all, rnd)) {
       if (!full && on.length >= SHOWN) break;
-      if (ids.has(x.id) || (!full && x.p && names.has(x.label.fr)) || on.some((o) => close(o, x))) continue;
+      if (own.has(x.id) || (!full && x.p && names.has(x.label.fr)) || on.some((o) => close(o, x))) continue;
       on.push(x); names.add(x.label.fr);
     }
     shown = on.map((x) => x.id);
   }
-  return { mode, region: reg, diff, kind, active: shown, questions: q.map(strip) };
+  return { mode, region: reg, diff, kind, active: shown, questions: kept.map(strip) };
 }
+export const buildGame = (mode: Mode, reg: string, diff: Diff, mem: Mem = EMPTY, rnd = Math.random): Game => layGame(mode, reg, diff, pickIds(mode, reg, diff, mem, rnd), rnd);
 
 /** Tous les lieux d'un mode, avec ceux déjà trouvés, pour la carte de collection. Les lieux trouvés passent en premier. */
 export function buildCollection(mode: Mode, reg: string, mem: Mem = EMPTY): Game {

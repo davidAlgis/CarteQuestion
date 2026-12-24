@@ -39,11 +39,15 @@ export function scene(game: Game, land: string[], guides = false) {
   const spot = kind === 'spot' || kind === 'street', { mode } = game, city = mode === 'rues' || mode === 'metro';
   /** Niveau de détail des sources fines, et zoom maximal autorisé. */
   const detail: Record<string, number> = {}, maxZoom = city ? 16 : spot ? 12 : 9;
+  // Petites cartes : un fond bien plus fourni (forêts, bâti, rail, routes secondaires).
+  const close = guides && (city || mode === 'alsace');
   if (spot) {
     hide = ['FRA'];
     sources.adm = GEOTXT.divisions;
     if (mode === 'alsace') { sources.base = GEOTXT.alsace; detail.base = 11; }
     if (city) { sources.base = GEOTXT.paris; detail.base = 14; }
+    // Placé ici, car sur téléphone les couches s'empilent dans l'ordre des sources : les parcs passent sous les rues.
+    if (close) { sources.local = city ? GEOTXT.localparis : GEOTXT.localalsace; detail.local = city ? 14 : 12; }
     if (mode === 'rues' || (guides && mode === 'metro')) { sources.trame = GEOTXT.trame; detail.trame = 13; }
     if (mode === 'rues') { sources.rivers = GEOTXT.rues; detail.rivers = 14; }
     if (mode === 'metro') { sources.metro = GEOTXT.metro; detail.metro = 13; }
@@ -90,8 +94,7 @@ export function scene(game: Game, land: string[], guides = false) {
     hit = (t, z) => hitDot(t, z, pts, 32)?.id ?? null;
   }
   const local = spot || mode === 'dept';
-  // Autour de Paris, ces tracés seraient trop grossiers : le plan des rues et la Seine suffisent.
-  if (guides && !city) { sources.guides = local ? GEOTXT.reperesfr : GEOTXT.reperes; detail.guides = local ? 9 : 7; }
+  if (guides && !close) { sources.guides = local ? GEOTXT.reperesfr : GEOTXT.reperes; detail.guides = local ? 9 : 7; }
   if (pts.length) sources.dots = dots(pts);
 
   const line = kind === 'river' || kind === 'street', poly = kind === 'poly', town = kind === 'city' || (kind === 'spot' && mode !== 'metro'), on = isIn(land), off = hide.length ? ['!', isIn(hide)] : ['!', on];
@@ -113,9 +116,25 @@ export function scene(game: Game, land: string[], guides = false) {
       { id: 'fol', source: 'adm', type: 'line', filter: ['all', frd, ['!', isIn([...near, ...own])]], paint: { 'line-color': mix(dim, C.paper, 0.35), 'line-width': 0.6 } },
       { id: 'fi', source: 'adm', type: 'fill', filter: ['all', frd, bright], paint: { 'fill-color': mode === 'metro' ? mix(C.cream, C.shadow, 0.16) : C.cream, 'fill-antialias': false } },
       { id: 'fil', source: 'adm', type: 'line', filter: ['all', frd, bright], paint: { 'line-color': mix(C.cream, C.shadow, 0.75), 'line-width': 0.8 } });
+    // Le contour fin de l'Alsace ne colle pas au pixel près à la carte du monde : on bouche les interstices.
+    if (own.length) L.push({ id: 'gap', source: 'adm', type: 'line', filter: isIn(own), layout: round, paint: { 'line-color': dim, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 7, 10, 12, 320] } });
     if (sources.base) L.push(
       { id: 'ba', source: 'base', type: 'fill', filter: is('land'), paint: { 'fill-color': C.cream, 'fill-antialias': false } },
       { id: 'bal', source: 'base', type: 'line', filter: is('land'), paint: { 'line-color': mix(C.cream, C.shadow, city ? 0.45 : 0.8), 'line-width': city ? 0.8 : 1.2 } });
+    if (close) {
+      const g = (t: string, k: number) => ['all', is(t), ['==', ['get', 'k'], k]], road = mix(C.cream, C.shadow, city ? 0.5 : 0.62), pale = mode === 'metro' ? 0.18 : 0.3;
+      const w = (a: number, b: number) => ['interpolate', ['linear'], ['zoom'], city ? 11 : 8, a, city ? 15 : 12, b];
+      const add = (id: string, filter: any, color: string, width: any, minzoom?: number) => L.push({ id, source: 'local', type: 'line', filter, layout: round, paint: { 'line-color': color, 'line-width': width }, ...(minzoom ? { minzoom } : null) });
+      L.push(
+        { id: 'lf', source: 'local', type: 'fill', filter: is('f'), paint: { 'fill-color': mix(C.cream, C.fern, pale), 'fill-antialias': false } },
+        { id: 'lb', source: 'local', type: 'fill', filter: is('b'), paint: { 'fill-color': mix(C.cream, C.shadow, 0.42), 'fill-antialias': false } });
+      add('le2', g('e', 2), C.sky, w(0.8, 2.4)); add('le1', g('e', 1), C.sky, w(1.4, 3.4)); add('le0', g('e', 0), C.sky, w(2.6, 7));
+      if (!city) add('lr3', g('r', 3), road, w(0.4, 1.3), 9);
+      // Pour le métro, les routes se confondraient avec les lignes : seul le périphérique reste, en gris.
+      if (mode !== 'metro') add('lr2', g('r', 2), road, w(0.6, city ? 4 : 1.9));
+      add('lr1', g('r', 1), mode === 'metro' ? mix(C.cream, C.shadow, 0.42) : mix(C.cream, C.orange, city ? 0.45 : 0.6), w(1.2, city ? 5 : 3.2));
+      add('lv', is('v'), mix(C.cream, C.ink, mode === 'metro' ? 0.22 : city ? 0.4 : 0.6), w(0.6, 1.4));
+    }
     if (sources.trame) L.push({ id: 'tr', source: 'trame', type: 'line', paint: { 'line-color': mix(C.cream, C.shadow, 0.3), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 15, 3] } });
     if (city) L.push({ id: 'eau', source: 'base', type: 'fill', filter: is('eau'), paint: { 'fill-color': mode === 'metro' ? mix(C.sky, C.cream, 0.55) : C.sky, 'fill-antialias': false } });
     if (sources.metro) L.push({ id: 'me', source: 'metro', type: 'line', layout: round, paint: { 'line-color': ['get', 'c'], 'line-width': 3 } });

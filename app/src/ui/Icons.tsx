@@ -7,5 +7,5 @@ import { IMG } from './images';
 const Pic = ({ src, w, h, tint }: { src: number; w: number; h: number; tint?: string }) => <Image source={src} style={{ width: w, height: h }} resizeMode="contain" fadeDuration={0} tintColor={tint} />;
 export const ModeArt = ({ m, size = 92 }: { m: Entry; size?: number }) => <Pic src={IMG.mode[m]} w={size} h={size} />;
 export const DiffArt = ({ d, size = 70 }: { d: Level; size?: number }) => <Pic src={IMG.diff[d]} w={size} h={size} />;
-export type Glyph = 'back' | 'close' | 'sound' | 'mute' | 'next' | 'star' | 'check' | 'cross' | 'lock' | 'pause' | 'heart' | 'map';
+export type Glyph = 'back' | 'close' | 'sound' | 'mute' | 'next' | 'star' | 'check' | 'cross' | 'lock' | 'pause' | 'heart' | 'map' | 'share';
 export const Icon = ({ g, size = 24, color = C.ink }: { g: Glyph; size?: number; color?: string }) => <Pic src={IMG.ic[g]} w={size} h={size} tint={color} />;
