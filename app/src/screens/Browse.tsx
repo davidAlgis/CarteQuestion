@@ -4,13 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../app-context';
 import { zonesOf } from '../data';
 import { clock, num } from '../i18n';
-import { FRANCE, levelsOf, MENU, questionCount } from '../logic/game';
+import { folderOf, FOLDERS, isFolder, levelsOf, MENU, questionCount } from '../logic/game';
 import { progress } from '../logic/progress';
 import { medalOf } from '../logic/collection';
 import { warm } from '../map/spec';
 import { bestKey } from '../store';
 import { C } from '../theme';
-import type { Diff, Entry, Level, Mode } from '../types';
+import type { Diff, Entry, Folder, Level, Mode } from '../types';
 import { DiffArt, Icon, ModeArt } from '../ui/Icons';
 import { invite, InviteBox } from './Duel';
 import { Badge, Bar, Medal, Pop, Press, st, T } from '../ui/Kit';
@@ -41,7 +41,7 @@ export function useGrid(target: number, min = 2, gap = 14) {
   return { n, cell: Math.floor((inner - gap * (n - 1)) / n), gap, inner };
 }
 
-/** Grille de modes : le menu principal ou les sous-modes de France. */
+/** Grille de modes : le menu principal ou les sous-modes d'un dossier. */
 function Tiles({ list, pct }: { list: Entry[]; pct?: boolean }) {
   const { t, saved, go } = useApp();
   const g = useGrid(260);
@@ -50,7 +50,7 @@ function Tiles({ list, pct }: { list: Entry[]; pct?: boolean }) {
     <View style={[s.grid, { gap: g.gap }]}>
       {list.map((m, i) => (
         <Pop key={m} i={i + 1} style={{ width: g.cell }}>
-          <Press label={t.modes[m]} onPress={() => go(m === 'france' || m === 'melange' ? { s: m } : { s: 'diff', mode: m, reg: zonesOf(m)[0].id })} style={{ flexGrow: 1 }} inner={{ alignItems: 'center', paddingVertical: 14, paddingHorizontal: 6 }}>
+          <Press label={t.modes[m]} onPress={() => go(isFolder(m) ? { s: 'folder', f: m } : m === 'melange' ? { s: m } : { s: 'diff', mode: m, reg: zonesOf(m)[0].id })} style={{ flexGrow: 1 }} inner={{ alignItems: 'center', paddingVertical: 14, paddingHorizontal: 6 }}>
             <ModeArt m={m} size={Math.min(104, g.cell * 0.6)} /><T style={[st.h3, { fontSize: t.modes[m].length > 14 ? 16 : 20, lineHeight: 24, marginTop: 8, textAlign: 'center' }]} lines={2}>{t.modes[m]}</T>
             {prog[i] ? <Badge p={prog[i]!} pct={pct} label={t.finished} style={{ marginTop: 6 }} /> : null}
           </Press>
@@ -60,9 +60,9 @@ function Tiles({ list, pct }: { list: Entry[]; pct?: boolean }) {
   );
 }
 
-export function France() {
+export function Submenu({ f }: { f: Folder }) {
   const { t, go } = useApp();
-  return <Page><Head title={t.modes.france} sub={t.choose} onBack={() => go({ s: 'menu' })} /><Tiles list={FRANCE} /></Page>;
+  return <Page><Head title={t.modes[f]} sub={t.choose} onBack={() => go({ s: 'menu' })} /><Tiles list={FOLDERS[f]} /></Page>;
 }
 
 export function Menu() {
@@ -87,14 +87,14 @@ export function Menu() {
 export function Levels({ mode, reg }: { mode: Mode; reg: string }) {
   const { t, lang, go, saved } = useApp();
   const [inv, setInv] = useState(false);
-  const open = (d: Level) => go(inv ? { s: 'duel', code: invite(mode, d), host: true } : { s: 'game', mode, reg, diff: d, n: Date.now() });
-  const p = progress(saved.col, mode), top = saved.best[bestKey(mode, reg, 'arcade')];
+  const open = (d: Level) => go(inv ? { s: 'duel', code: invite(mode, d, saved.col), host: true } : { s: 'game', mode, reg, diff: d, n: Date.now() });
+  const up = folderOf(mode), p = progress(saved.col, mode), top = saved.best[bestKey(mode, reg, 'arcade')];
   // Prépare la carte pendant que le joueur choisit son niveau.
   useEffect(() => { const id = setTimeout(warm, 500); return () => clearTimeout(id); }, []);
   const tint: Record<Diff, string> = { facile: C.tea, normal: '#FFE3A1', difficile: '#FFD0C7', souverainete: '#CFE7F3' };
   return (
     <Page>
-      <Head title={t.level} sub={t.modes[mode]} onBack={() => go(FRANCE.includes(mode) ? { s: 'france' } : { s: 'menu' })} />
+      <Head title={t.level} sub={t.modes[mode]} onBack={() => go(up ? { s: 'folder', f: up } : { s: 'menu' })} />
       <View style={{ gap: 14 }}>
         <InviteBox on={inv} flip={() => setInv(!inv)} />
         {levelsOf(mode).map((d, i) => {

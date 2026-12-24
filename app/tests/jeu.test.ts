@@ -9,7 +9,7 @@ import { fit, hitShape, near, px, shapes, unpx, wrap } from '../src/logic/geo';
 import { scene } from '../src/map/spec';
 import type { Diff, Mode, Pt } from '../src/types';
 const WORLD = geo('monde'), SOVGEO = geo('contestes'), RIVGEO = geo('fleuves');
-const M: Mode[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'dept', 'usa', 'mix', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro'], D: Diff[] = ['facile', 'normal', 'difficile', 'souverainete'];
+const M: Mode[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'dept', 'usa', 'mix', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro', 'lbreg', 'lbville', 'usville'], D: Diff[] = ['facile', 'normal', 'difficile', 'souverainete'];
 
 test('données complètes', () => {
   assert.equal(COUNTRIES.length, 195);
@@ -76,7 +76,7 @@ test('surbrillance et progression', () => {
 });
 test('départements, États et mélange', () => {
   const dg = new Set(geo('divisions').features.map((f) => f.properties!.id));
-  for (const a of ADM) assert.ok(dg.has(a.id) && a.n.fr && a.n.en && a.pop > 0 && a.area > 0 && a.pt, a.id);
+  for (const a of ADM.filter((x) => x.g !== 'LB')) assert.ok(dg.has(a.id) && a.n.fr && a.n.en && a.pop > 0 && a.area > 0 && a.pt, a.id);
   assert.equal(ADM.filter((a) => a.g === 'FRD').length, 101); assert.equal(ADM.filter((a) => a.g === 'FRR').length, 13); assert.equal(ADM.filter((a) => a.g === 'US').length, 51);
   const g = buildGame('mix', 'mx-tout', 'difficile'), h = scene(g, []).hit;
   const bad = ADM.filter((a) => g.active.includes(a.id) && h(a.pt, 8, a.g) !== a.id).map((a) => a.id); assert.deepEqual(bad, []);
@@ -134,8 +134,8 @@ test('rejouer apporte du nouveau et ramène les lieux ratés', () => {
     const got: number[] = [];
     for (; g < 90 && countFound(mem) < total; g++) {
       const ids = buildGame(m, z, 'difficile', mem, rnd).questions.map((q) => q.id); assert.equal(new Set(ids).size, ids.length);
-      back += prev.filter((x) => ids.includes(x)).length;
-      const l = learn(mem, ids.map((id) => [id, rnd() < 0.6])); prev = ids.filter((id) => toReview(l.mem, id)); mem = l.mem; got.push(l.fresh);
+      if (g > 2) back += prev.filter((x) => ids.includes(x)).length;
+      const l = learn(mem, ids.map((id) => [id, rnd() < 0.6])); mem = l.mem; prev = Object.keys(mem.s).filter((id) => toReview(mem, id)); got.push(l.fresh);
     }
     assert.equal(countFound(mem), total, `${m} : ${countFound(mem)}/${total} en ${g} parties`); assert.ok(back > 0, m);
     if (total > 300) assert.ok(got[1] >= 15, m + got);
@@ -152,7 +152,7 @@ test('carte de collection', () => {
 
 // --- 1.5.0 : proximité, Arcade, Grand mélange, repères
 import { closeness, neighbours } from '../src/logic/proximity';
-import { LIVES, makeRun, MIXED, PICKS } from '../src/logic/run';
+import { choice, chosen, LIVES, makeRun, MIXED, OPT_IN, PICKS } from '../src/logic/run';
 import { bonus as pts15, buildGame as build15, MODES as MODES15 } from '../src/logic/game';
 import { zonesOf as zones15 } from '../src/data';
 import { scene as scene15 } from '../src/map/spec';
@@ -180,7 +180,7 @@ test('Arcade : sans fin, dans tous les modes, sans répétition rapprochée', ()
     const run = makeRun(mode, 'arcade', {});
     assert.equal(run.lives, LIVES);
     const ids = Array.from({ length: 120 }, (_, i) => run.at(i).q.id);
-    assert.equal(new Set(ids.slice(0, 50)).size, 50, mode);
+    const some = Math.min(50, placeCount(mode, zonesOf(mode)[0].id) - 1); assert.equal(new Set(ids.slice(0, some)).size, some, mode);
     for (let i = 1; i < ids.length; i++) assert.notEqual(ids[i], ids[i - 1], mode + ' ' + i);
   }
 });
@@ -247,4 +247,68 @@ test('invitation : partie sans score, comparée ensuite', () => {
   const a = { good: 7, total: 10, time: 60, bonus: 900 }, b = { good: 6, total: 10, time: 60, bonus: 1000 };
   assert.equal(duelOf(a, b, false), 'win'); assert.equal(duelOf(a, b, true), 'lose'); assert.equal(duelOf(a, a, false), 'tie');
   let l = keepDuel(undefined, 5, a); assert.equal(keepDuel(l, 5, b), l); for (let i = 10; i < 60; i++) l = keepDuel(l, i, b); assert.equal(Object.keys(l).length, 30); assert.ok(l.s59 && !l.s5);
+});
+
+// --- 1.7.0 : moins de répétitions, difficulté progressive
+import { ENTRY } from '../src/logic/run';
+import { learnAll } from '../src/logic/collection';
+/** Joue des parties à la suite et mesure la part de lieux déjà vus à la partie précédente. */
+const repeats = (mode: Mode | 'melange', level: Level, games: number) => {
+  let col: any = {}, prev = new Set<string>(), again = 0, n = 0;
+  const rnd = rngOf(5);
+  for (let g = 0; g < games; g++) {
+    const run = makeRun(mode, level, col, undefined, 1000 + g), seen: [Mode, string, boolean][] = [], now = new Set<string>();
+    for (let i = 0; i < (run.total ?? 18); i++) { const s = run.at(i), k = s.game.mode + s.q.id; now.add(k); n++; if (prev.has(k)) again++; if (s.game.diff !== 'souverainete') seen.push([s.game.mode, s.q.id, rnd() < 0.7]); }
+    prev = now; col = learnAll(col, seen).col;
+  }
+  return again / n;
+};
+test('deux parties de suite ne se ressemblent pas', () => {
+  for (const m of ['pays', 'drapeau', 'capitale', 'ville', 'fleuve', 'dept', 'metro', 'alsace', 'usa'] as Mode[]) for (const d of ['facile', 'normal', 'arcade'] as Level[]) {
+    if (m === 'usa' && d !== 'facile') continue; // 51 lieux seulement
+    const x = repeats(m, d, 8); assert.ok(x < 0.06, `${m} ${d} : ${x}`);
+  }
+  assert.ok(repeats('melange', 'quiz', 8) < 0.05);
+});
+test('Arcade : la difficulté monte au fil des questions', () => {
+  for (const m of MODES15) {
+    const l = [...buildCollection(m, zonesOf(m)[0].id).questions].sort((a, b) => a.r - b.r), rank = new Map(l.map((x, i) => [x.id, i / l.length])), part = [0, 0, 0];
+    for (let g = 0; g < 10; g++) { const run = makeRun(m, 'arcade', {}, undefined, 50 + g); for (let i = 0; i < 30; i++) part[Math.floor(i / 10)] += rank.get(run.at(i).q.id)! / 100; }
+    assert.ok(part[0] < part[1] && part[1] < part[2], m + part); assert.ok(part[0] < 0.36, m + part);
+  }
+});
+test('Grand mélange : les lieux contestés et les modes difficiles arrivent plus tard', () => {
+  for (let g = 0; g < 60; g++) {
+    const run = makeRun('melange', 'arcade', {}, undefined, g), kinds: string[] = [];
+    for (let i = 0; i < 60; i++) { const s = run.at(i), p = s.game.diff === 'souverainete' ? 'souverainete' : s.game.mode; kinds.push(p); assert.ok(ENTRY[p] <= i / 40 + 1e-9, `${p} à la question ${i + 1}`); if (i) assert.notEqual(kinds[i - 1], p); }
+    assert.equal(new Set(kinds).size, PICKS.length);
+    for (let i = 1; i < 12; i++) { const a = run.at(i).q.answers, b = run.at(i - 1).q.answers; if (a.length < 4 && b.length < 4) assert.ok(!a.some((x) => b.includes(x))); }
+  }
+});
+test('partage : les anciens liens d’Arcade sont refusés, les autres marchent toujours', () => {
+  const a = encode(makeRun('pays', 'arcade', {}).plan()), f = encode(makeRun('pays', 'facile', {}).plan());
+  assert.equal('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'.indexOf(a[0]) >> 2, 2); assert.equal('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'.indexOf(f[0]) >> 2, 1);
+  assert.equal(typeof decode('FgOds-3zlAYCgDIAEYCUUYrg6mrbQM-FPA0az'), 'object', 'lien créé avec la 1.6.0');
+});
+
+test('Liban : districts et villes au bon endroit', () => {
+  const g = buildGame('lbreg', 'lb-reg', 'difficile'), h = scene(g, []).hit, lb = ADM.filter((a) => a.g === 'LB');
+  assert.equal(lb.length, 26); assert.deepEqual(lb.filter((a) => h(a.pt, 9, 'LB') !== a.id).map((a) => a.id), []);
+  for (const a of lb) assert.ok(a.n.fr && a.n.en && a.gov && a.area > 0, a.id);
+  assert.ok(neighbours('adm', 'LB-TYR', 'LB-BIN')); assert.ok(!neighbours('adm', 'LB-TYR', 'LB-TRI'));
+  for (const [id] of LISTS.lbville!) { const s = SPOTS[id], x = h(s.p, 11, 'LB'); assert.ok(x === s.d || closeness(g, { ...g.questions[0], answers: [s.d!] }, 'x', s.p).km < 1.5, `${s.n} ${x} ${s.d}`); }
+  for (const m of ['lbreg', 'lbville'] as Mode[]) { const y = buildGame(m, zonesOf(m)[0].id, 'normal'), v = scene(y, zonesOf(m)[0].m, true); assert.ok(v.sources.local && v.layers.every((l) => v.sources[l.source])); for (const q of y.questions) assert.ok(details(y, q, 'fr').facts.length >= 2); }
+});
+test('villes des États-Unis : dans le bon État', () => {
+  const g = buildGame('usa', 'us-tout', 'difficile'), all = { ...g, active: ADM.filter((a) => a.g === 'US').map((a) => a.id) }, h = scene(all, []).hit;
+  assert.ok(LISTS.usville!.length > 200); assert.equal(LISTS.usville!.filter(([id]) => SPOTS[id].s === 1).length, 50);
+  const off = LISTS.usville!.filter(([id]) => h(SPOTS[id].p, 9, 'US') !== SPOTS[id].d && closeness(all, { ...g.questions[0], answers: [SPOTS[id].d!] }, 'x', SPOTS[id].p).km > 12).map(([id]) => SPOTS[id].n);
+  assert.deepEqual(off, []);
+  assert.equal(new Set(LISTS.usville!.map(([id]) => SPOTS[id].n)).size, LISTS.usville!.length, 'homonymes');
+});
+test('Grand mélange : le Liban est décoché par défaut', () => {
+  const s: any = { best: {}, col: {} };
+  assert.deepEqual(OPT_IN, ['lbreg', 'lbville']); assert.deepEqual(chosen(s), PICKS.filter((p) => !OPT_IN.includes(p)));
+  assert.deepEqual(chosen({ ...s, off: ['pays'] }), PICKS.filter((p) => p !== 'pays' && !OPT_IN.includes(p)));
+  assert.deepEqual(chosen({ ...s, ...choice(PICKS) }), PICKS); assert.deepEqual(chosen({ ...s, ...choice(['lbville']) }), ['lbville']); assert.deepEqual(chosen({ ...s, ...choice([]) }), []);
 });

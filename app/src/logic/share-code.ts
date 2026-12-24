@@ -7,9 +7,12 @@ import { MIXED, modeOf, PICKS, pickOf, type Leg, type Plan } from './run';
 /**
  * Code d'une partie : graine, questions et score à battre, serrés en base 64 pour tenir dans un lien.
  * En cas de changement de format, augmenter FORMAT : les anciens codes seront refusés proprement.
+ * L'Arcade a son propre numéro : la suite des questions vient de la graine, donc de la façon de les tirer (2 depuis la 1.7.0).
+ * Le mélange aussi : il dépend de la liste des modes (3 depuis le Liban).
  */
-const FORMAT = 1, AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-const LEVELS: Level[] = [...DIFFS, 'arcade', 'quiz'], ALL: (Mode | 'melange')[] = [...MODES, 'melange'];
+const FORMAT = { fixe: 1, arcade: 2, melange: 3 }, formatOf = (m: Mode | 'melange', l: Level) => (m === 'melange' ? FORMAT.melange : l === 'arcade' ? FORMAT.arcade : FORMAT.fixe), AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const LEVELS: Level[] = [...DIFFS, 'arcade', 'quiz'], /** L'ordre compte : un nouveau mode s'ajoute à la fin, pour que les anciens liens restent lisibles. */
+  ALL: (Mode | 'melange')[] = [...MODES.slice(0, 15), 'melange', ...MODES.slice(15)];
 const MAX_LEGS = 127, MAX_IDS = 63;
 export type Shared = Plan & { /** Score de la personne qui partage, absent quand la partie est envoyée avant d'être jouée. */ foe?: Best };
 
@@ -25,12 +28,12 @@ const used = (mode: Mode | 'melange', level: Level): Pick[] => (mode === 'melang
 export function encode(p: Plan, res: Best = { good: 0, total: 0, bonus: 0, time: 0 }): string {
   const bits: number[] = [], put = (v: number, n: number) => { const x = Math.max(0, Math.min(2 ** n - 1, Math.round(v))); for (let i = n - 1; i >= 0; i--) bits.push(Math.floor(x / 2 ** i) % 2); };
   const mixed = p.mode === 'melange', legs = p.legs.slice(0, MAX_LEGS);
-  put(FORMAT, 4); put(ALL.indexOf(p.mode), 5); put(LEVELS.indexOf(p.level), 3); put(print(used(p.mode, p.level)), 12); put(p.seed, 30);
+  put(formatOf(p.mode, p.level), 4); put(ALL.indexOf(p.mode), 5); put(LEVELS.indexOf(p.level), 3); put(print(used(p.mode, p.level)), 12); put(p.seed, 30);
   put(res.good, 10); put(res.total, 10); put(res.bonus, 18); put(res.time, 14);
   if (mixed) for (const x of PICKS) put(p.picks.includes(x) ? 1 : 0, 1);
   put(legs.length, 7);
   for (const l of legs) {
-    if (mixed) put(PICKS.indexOf(l.pick), 4); else put(l.ids.length, 6);
+    if (mixed) put(PICKS.indexOf(l.pick), 5); else put(l.ids.length, 6);
     for (const id of l.ids) put(list(l.pick).indexOf(id), width(l.pick));
   }
   let s = '';
@@ -51,14 +54,15 @@ export function decode(code: string): Shared | 'bad' | 'old' {
   if (!s || code.slice(-3) !== AB[h >> 6] + AB[h & 63] + 'z') return 'bad';
   let i = 0;
   const take = (n: number) => { let v = 0; for (let k = 0; k < n; k++, i++) v = v * 2 + ((AB.indexOf(s[Math.floor(i / 6)] ?? 'A') >> (5 - (i % 6))) & 1); return v; };
-  if (take(4) !== FORMAT) return 'old';
-  const mode = ALL[take(5)], level = LEVELS[take(3)];
-  if (!mode || !level || !(mode === 'melange' ? ['arcade', 'quiz'] : [...levelsOf(mode), 'arcade']).includes(level)) return 'bad';
+  const format = take(4), mode = ALL[take(5)], level = LEVELS[take(3)];
+  if (!mode || !level) return 'bad';
+  if (format !== formatOf(mode, level)) return 'old';
+  if ( !(mode === 'melange' ? ['arcade', 'quiz'] : [...levelsOf(mode), 'arcade']).includes(level)) return 'bad';
   if (take(12) !== print(used(mode, level))) return 'old';
   const seed = take(30), foe = { good: take(10), total: take(10), bonus: take(18), time: take(14) }, mixed = mode === 'melange';
   const picks = mixed ? PICKS.filter(() => take(1)) : PICKS, n = take(7), legs: Leg[] = [];
   for (let k = 0; k < n; k++) {
-    const pick = mixed ? PICKS[take(4)] : pickOf(mode, level), l = list(pick), c = mixed ? 1 : take(6);
+    const pick = mixed ? PICKS[take(5)] : pickOf(mode, level), l = list(pick), c = mixed ? 1 : take(6);
     legs.push({ pick, ids: Array.from({ length: c }, () => l[take(width(pick))]) });
   }
   if (i > s.length * 6 || !picks.length || !legs.length || legs.some((l) => !l.ids.length || l.ids.length > MAX_IDS || l.ids.includes(undefined as any) || new Set(l.ids).size !== l.ids.length)) return 'bad';

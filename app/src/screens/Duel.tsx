@@ -4,7 +4,7 @@ import { useApp } from '../app-context';
 import { clock, levelName, num } from '../i18n';
 import { decode, encode, findCode } from '../logic/share-code';
 import { openApp, share } from '../share';
-import { duelOf, type Best } from '../store';
+import { duelOf, type Best, type Saved } from '../store';
 import { C, F } from '../theme';
 import type { Level, Mode, Pick } from '../types';
 import { makeRun } from '../logic/run';
@@ -12,8 +12,8 @@ import { DiffArt, Icon, ModeArt } from '../ui/Icons';
 import { Pop, Press, st, T } from '../ui/Kit';
 import { Head, Page } from './Browse';
 
-/** Nouvelle partie à envoyer avant de jouer. La collection n'intervient pas : les questions ne favorisent personne. */
-export const invite = (mode: Mode | 'melange', level: Level, picks?: Pick[]) => encode(makeRun(mode, level, {}, picks).plan());
+/** Nouvelle partie à envoyer avant de jouer. Comme pour une partie normale, elle évite les lieux que son auteur vient de voir. */
+export const invite = (mode: Mode | 'melange', level: Level, col: Saved['col'], picks?: Pick[]) => { const r = makeRun(mode, level, col, picks); if (level === 'arcade') r.at(24); return encode(r.plan()); };
 
 /** Partie partagée : on colle un lien, on arrive par un lien ou on vient de créer la partie ; tout le monde a les mêmes questions. */
 export function Duel({ code, host }: { code?: string; host?: boolean }) {

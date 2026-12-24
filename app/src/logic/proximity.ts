@@ -13,7 +13,7 @@ function outlines(kind: Kind): Map<string, Position[][]> | null {
   const src = { poly: 'monde', sov: 'contestes', adm: 'divisions', river: 'fleuves', street: 'rues' }[kind as 'poly'] as 'monde' | undefined;
   if (!src) return null;
   if (!rings.has(src)) {
-    const fc = geo(src), l = { ...fc, features: fc.features.filter((f) => f.geometry) };
+    const fc = geo(src), more = kind === 'adm' ? geo('liban').features.filter((f) => f.properties!.t === 'land') : [], l = { ...fc, features: [...fc.features.filter((f) => f.geometry), ...more] };
     rings.set(src, new Map(kind === 'river' || kind === 'street' ? lines(l).map((x) => [x.id, x.lines]) : shapes(l).map((x) => [x.id, x.polys.flat()])));
   }
   return rings.get(src)!;
@@ -54,9 +54,10 @@ export function neighbours(kind: Kind, a: string, b: string): boolean {
 function reach(g: Game, q: Question): [number, number] {
   if (g.mode === 'rues') return [0.25, 0.7];
   if (g.mode === 'metro') return [0.7, 1.6];
-  if (g.mode === 'alsace') return [6, 14];
+  if (g.mode === 'alsace' || g.mode === 'lbville') return [6, 14];
+  if (g.mode === 'usville') return [120, 300];
   if (g.kind === 'spot') return [35, 80];
-  if (g.kind === 'adm') return { FRD: [30, 90], FRR: [50, 150], EN: [40, 120], DE: [40, 120], IT: [40, 120], ES: [50, 150] }[adm.get(q.answers[0])!.g as 'FRD'] as [number, number] ?? [100, 350];
+  if (g.kind === 'adm') return { FRD: [30, 90], FRR: [50, 150], EN: [40, 120], DE: [40, 120], IT: [40, 120], ES: [50, 150], LB: [5, 15] }[adm.get(q.answers[0])!.g as 'FRD'] as [number, number] ?? [100, 350];
   return g.kind === 'river' ? [120, 350] : g.kind === 'city' ? [250, 600] : [120, 400];
 }
 /** Mesure une erreur : `hit` est le lieu choisi, `tap` l'endroit touché. */

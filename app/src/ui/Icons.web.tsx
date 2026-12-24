@@ -53,6 +53,21 @@ export function ModeArt({ m, size = 92 }: { m: Entry; size?: number }) {
       {m === 'usa' && <G {...ink}>
         <Path d="M50 90C24 78 14 60 16 24c12 4 22 0 34-10 12 10 22 14 34 10 2 36-8 54-34 66z" fill={C.paper} /><Path d="M16 24c12 4 22 0 34-10 12 10 22 14 34 10l0 18H16z" fill={C.teal} /><Path d="M34 44V79M50 44V89M66 44V79" fill="none" stroke={C.red} strokeWidth={6} /><Path d="M16 42H84" /><Path d="M50 20l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill={C.gold} strokeWidth={2} />
       </G>}
+      {m === 'us' && <G {...ink}>
+        <Path d="M12 20H88V78H12z" fill={C.paper} /><Path d="M12 31H88M12 47H88M12 63H88" fill="none" stroke={C.red} strokeWidth={8} /><Path d="M12 20H50V50H12z" fill={C.teal} /><Path d="M31 25l3.200 6.500 7.200 1-5.200 5 1.200 7.200L31 41.300l-6.400 3.400 1.200-7.200-5.200-5 7.200-1z" fill={C.gold} strokeWidth={2} /><Path d="M12 20H88V78H12z" fill="none" />
+      </G>}
+      {m === 'usville' && <G {...ink}>
+        <Path d="M10 88V52H32V88z" fill={C.sky} /><Path d="M68 88V44H90V88z" fill={C.coral} /><Path d="M34 88V34L42 26H58L66 34V88z" fill={C.gold} /><Path d="M50 26V8" fill="none" strokeWidth={4} /><Path d="M43 44H57M43 56H57M43 68H57M18 62h6M18 74h6M76 56h6M76 68h6" fill="none" /><Path d="M4 88H96" />
+      </G>}
+      {m === 'liban' && <G {...ink}>
+        <Path d="M10 18H90V82H10z" fill={C.paper} /><Path d="M10 18H90V33H10zM10 67H90V82H10z" fill={C.red} /><Path d="M50 28L59 40 55 40 66 50 60 50 72 62H28L40 50 34 50 45 40 41 40z" fill={C.fern} /><Path d="M50 62V71" strokeWidth={6} />
+      </G>}
+      {m === 'lbreg' && <G {...ink}>
+        <Path d="M56 8L84 16 90 36 72 54 62 74 46 92 18 90 26 68 34 48 46 28z" fill={C.paper} /><Path d="M56 8L84 16 90 36 66 40 46 28z" fill={C.coral} /><Path d="M46 28L66 40 60 58 34 48z" fill={C.gold} /><Path d="M34 48L60 58 66 66 62 74 46 92 40 72 26 68z" fill={C.fern} />
+      </G>}
+      {m === 'lbville' && <G {...ink}>
+        <Path d="M50 92C28 66 18 52 18 36a32 32 0 0164 0c0 16-10 30-32 56z" fill={C.red} /><Circle cx="50" cy="37" r="23" fill={C.paper} /><Path d="M50 18L58 29 55 29 64 38 60 38 68 48H32L40 38 36 38 45 29 42 29z" fill={C.fern} strokeWidth={2.400} /><Path d="M50 48V55" strokeWidth={5} />
+      </G>}
       {m === 'mix' && <G {...ink}>
         <Path d="M12 12H48V24c10-6 16 14 0 10V48H36c6-10-14-16-10 0H12z" fill={C.coral} /><Path d="M48 12H88V48H76c6 10-14 16-10 0H48V34c16 4 10-16 0-10z" fill={C.gold} /><Path d="M12 48H26c-4-16 16-10 10 0H48V62c-10-6-16 14 0 10V88H12z" fill={C.green} /><Path d="M48 48H66c-4 16 16 10 10 0H88V88H48V72c-16 4-10-16 0-10z" fill={C.sky} />
       </G>}

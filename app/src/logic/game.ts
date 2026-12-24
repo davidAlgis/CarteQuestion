@@ -1,12 +1,14 @@
 import COUNTS from '../data/nombres.json';
 import { ADM, BOXES, CITIES, LISTS, OVERSEAS, SPOTS, COUNTRIES, CURRENCIES, REGIONS, RIVERS, SOVS, region as regions } from '../data';
-import type { Diff, Entry, Group, Kind, Region, L10n, Mode, Pt } from '../types';
-import { age, EMPTY, isFound, toReview, type Mem } from './collection';
+import type { Diff, Entry, Folder, Group, Kind, Region, L10n, Mode, Pt } from '../types';
+import { EMPTY, isFound, since, toReview, type Mem } from './collection';
 
-export const MODES: Mode[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'dept', 'usa', 'mix', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro'];
-/** Sous-modes rangés dans « France ». */
-export const FRANCE: Mode[] = ['dept', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro'];
-export const MENU: Entry[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'france', 'usa', 'mix', 'melange'];
+export const MODES: Mode[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'dept', 'usa', 'mix', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro', 'lbreg', 'lbville', 'usville'];
+/** Sous-modes rangés dans un dossier du menu. */
+export const FOLDERS: Record<Folder, Mode[]> = { france: ['dept', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro'], us: ['usa', 'usville'], liban: ['lbreg', 'lbville'] };
+export const isFolder = (e: string): e is Folder => e in FOLDERS;
+export const folderOf = (m: string) => (Object.keys(FOLDERS) as Folder[]).find((f) => FOLDERS[f].includes(m as Mode));
+export const MENU: Entry[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'france', 'us', 'mix', 'liban', 'melange'];
 export const DIFFS: Diff[] = ['facile', 'normal', 'difficile', 'souverainete'];
 export const SECONDS = 20;
 /** Questions par partie. */
@@ -31,16 +33,16 @@ const FAR: Region['b'] = [-75, -32, 70, 32];
 
 function items(mode: Mode, reg: string, diff: Diff): { kind: Kind; all: Item[]; active: string[] } {
   const members = new Set(regions.get(reg)!.m);
-  if (mode === 'dept' || mode === 'usa' || mode === 'mix') {
+  if (mode === 'dept' || mode === 'usa' || mode === 'mix' || mode === 'lbreg') {
     const l = diff === 'souverainete' ? [] : ADM.filter((a) => members.has(a.id));
     const mixed = l.some((a) => a.g !== l[0].g);
     return { kind: 'adm', active: l.map((a) => a.id), all: l.map((a) => ({ id: a.id, label: a.n, answers: [a.id], r: a.r, g: a.g, box: mode === 'dept' ? (OVERSEAS[a.id] ? FAR : undefined) : mixed ? BOXES[a.g] : undefined, ct: mode === 'mix' ? a.g : undefined })) };
   }
   const list = LISTS[mode];
   if (list) {
-    const far = mode === 'sspref' || mode === 'villefr';
+    const far = mode === 'sspref' || mode === 'villefr' || mode === 'usville';
     const l = diff === 'souverainete' ? [] : list.filter(([id]) => members.has(id));
-    return { kind: mode === 'rues' ? 'street' : 'spot', active: [], all: l.map(([id, r]) => ({ id, label: { fr: SPOTS[id].n, en: SPOTS[id].n }, answers: [id], r, box: !OVERSEAS[SPOTS[id].d!] ? undefined : far ? OVERSEAS[SPOTS[id].d!] : FAR, p: SPOTS[id].p, co: far ? SPOTS[id].d : undefined })) };
+    return { kind: mode === 'rues' ? 'street' : 'spot', active: [], all: l.map(([id, r]) => ({ id, label: { fr: SPOTS[id].n, en: SPOTS[id].e ?? SPOTS[id].n }, answers: [id], r, box: !OVERSEAS[SPOTS[id].d!] ? undefined : far ? OVERSEAS[SPOTS[id].d!] : FAR, p: SPOTS[id].p, co: far || mode === 'lbville' ? SPOTS[id].d : undefined })) };
   }
   if (diff === 'souverainete') {
     const l = SOVS.filter((s) => s.reg.includes(reg));
@@ -80,7 +82,9 @@ export const computePlaces = (mode: Mode, reg: string): number => items(mode, re
 /** Part de lieux connus, moyens et rares dans chaque niveau. */
 const DOSE: Record<Diff, number[]> = { facile: [0.8, 0.2, 0], normal: [0.35, 0.45, 0.2], difficile: [0.1, 0.35, 0.55], souverainete: [1, 0, 0] };
 /** Part de lieux jamais posés, à revoir et déjà trouvés. */
-const MIX = [0.6, 0.25, 0.15];
+const MIX = [0.75, 0.15, 0.1];
+/** Pénalité d'un lieu vu il y a peu : forte juste après, nulle quand assez d'autres lieux sont passés. */
+const stale = (seen: number, cool: number) => 14 * Math.max(0, 1 - seen / cool);
 /** Nombre de lieux « connus », puis « connus ou moyens », dans une liste de n lieux. */
 export const tiers = (n: number): [number, number] => { const a = Math.min(n, 150, Math.max(15, Math.round(n * 0.28))); return [a, Math.min(n, a + Math.round(n * 0.35))]; };
 export const tierOf = (rank: number, n: number) => { const [a, b] = tiers(n); return rank < a ? 0 : rank < b ? 1 : 2; };
@@ -104,18 +108,19 @@ function gap(mode: Mode, reg: string) {
 
 /**
  * Choisit les questions une à une, en prenant à chaque fois le lieu qui respecte le mieux les dosages :
- * notoriété selon le niveau, lieux nouveaux ou à revoir d'abord, continents et pays variés, points bien séparés.
+ * notoriété selon le niveau, lieux nouveaux d'abord, puis ceux qu'on n'a pas vus depuis longtemps, continents et pays variés, points bien séparés.
  */
 function draw(sorted: Item[], n: number, mode: Mode, reg: string, diff: Diff, mem: Mem, rnd: () => number): Item[] {
   const N = sorted.length, tq = quotas(DOSE[diff], n), sq = quotas(MIX, n), close = gap(mode, reg);
   // Plus la collection se remplit, plus les lieux qui manquent passent avant les règles de variété.
   const late = 32 * Math.max(0, sorted.filter((x) => isFound(mem, x.id)).length / N - 0.4);
   const ctMax = Math.ceil(n / (mode === 'mix' ? 4 : 3)), ct: Record<string, number> = {}, co: Record<string, number> = {}, names = new Set<string>();
-  // En facile, les plus célèbres sortent d'abord, et les lieux « moyens » se limitent aux plus connus d'entre eux.
-  const [a, b] = tiers(N), easy = a + Math.max(3, Math.round((b - a) * 0.3));
+  // En facile, les lieux « moyens » se limitent aux plus connus, avec de quoi faire trois parties différentes.
+  const [a, b] = tiers(N), easy = Math.max(a + Math.max(3, Math.round((b - a) * 0.3)), Math.min(3 * n, Math.round(N * 0.6)));
+  const ago = since(mem), cool = Math.min(150, 0.7 * (diff === 'facile' ? easy : N));
   const c = sorted.map((x, i) => {
     const state = !(x.id in mem.s) ? 0 : toReview(mem, x.id) ? 1 : 2, tier = tierOf(i, N);
-    return { x, i, state, tier, near: false, base: 2 * rnd() + (state === 2 ? 3 / age(mem, x.id) : isFound(mem, x.id) ? 0 : -late) + (diff === 'facile' ? (i >= easy ? 30 : (4 * i) / a) : 0) };
+    return { x, i, state, tier, near: false, base: 3 * rnd() + stale(ago(x.id), cool) + (isFound(mem, x.id) ? 0 : -late) + (diff === 'facile' ? (i >= easy ? 30 : i / a) : 0) };
   });
   const out: typeof c = [];
   while (out.length < n) {
@@ -145,6 +150,46 @@ export function pickIds(mode: Mode, reg: string, diff: Diff, mem: Mem = EMPTY, r
   // Facile : ordre libre. Ensuite : du plus connu au plus rare, par paquets mélangés.
   if (diff === 'facile') q = shuffle(kept, rnd); else for (let i = 0; i < kept.length; i += 8) q.push(...shuffle(kept.slice(i, i + 8), rnd));
   return q.map((x) => x.id);
+}
+/** Lieux contestés dont on parle le plus, à poser avant les autres. */
+const SOV_KNOWN = ['TWN', 'PSE', 'CRI_', 'XKX', 'FLK', 'GIB', 'MAY', 'ESH', 'CYN', 'GOL', 'CEU'];
+const pools = new Map<string, Item[]>();
+/** Tous les lieux d'un mode, du plus connu au plus rare. */
+function pool(mode: Mode, reg: string, sov: boolean): Item[] {
+  const k = mode + sov;
+  if (!pools.has(k)) {
+    const known = (x: Item) => (SOV_KNOWN.indexOf(x.id) + SOV_KNOWN.length + 1) % (SOV_KNOWN.length + 1);
+    pools.set(k, [...items(mode, reg, sov ? 'souverainete' : 'facile').all].sort((a, b) => (sov ? known(a) - known(b) : a.r - b.r)));
+  }
+  return pools.get(k)!;
+}
+/** Rangs parmi lesquels tirer, pour une difficulté t de 0 (les plus connus) à 1 (les plus rares) : la fenêtre glisse vers le rare. Elle est plus étroite dans un mélange, déjà varié. */
+export function span(n: number, t: number, mixed: boolean): [number, number] {
+  const w = mixed ? Math.min(n, Math.max(12, Math.min(30, Math.round(n * 0.1)))) : Math.max(Math.min(20, Math.ceil(n / 2)), Math.min(80, Math.round(n * 0.2)));
+  return [Math.round((n - w) * t * 0.8), Math.round(w + (n - w) * t)];
+}
+/**
+ * Choisit les questions d'une partie à difficulté progressive, une par valeur de `ts`, dans l'ordre.
+ * `skip` écarte les lieux déjà posés dans la partie.
+ */
+export function pickRamp(mode: Mode, reg: string, sov: boolean, ts: number[], mem: Mem, skip: (q: Question) => boolean, rnd: () => number, mixed = false): string[] {
+  const l = pool(mode, reg, sov), N = l.length, close = gap(mode, reg), ago = since(mem), out: Item[] = [];
+  const skipped = l.map(skip), noise = l.map(() => 3 * rnd()), recent = (k: 'ct' | 'co', x: Item, n: number) => !!x[k] && out.slice(-n).some((o) => o[k] === x[k]);
+  for (const t of ts) {
+    const [lo, hi] = span(N, t, mixed), cool = 0.7 * (hi - lo);
+    let best = -1, low = Infinity;
+    for (let i = 0; i < N; i++) {
+      const x = l[i];
+      if (out.includes(x)) continue;
+      const off = i < lo ? lo - i : i >= hi ? i - hi + 1 : 0;
+      const cost = noise[i] + (off ? 2 + (90 * off) / N : 0) + stale(ago(x.id), cool) + (isFound(mem, x.id) ? 1.5 : 0) + (skipped[i] ? 200 : 0)
+        + (recent('ct', x, 1) ? 1.5 : 0) + (recent('co', x, 6) ? 4 : 0) + (x.p && out.some((o) => o.label.fr === x.label.fr) ? 100 : 0) + (out.some((o) => close(o, x)) ? 60 : 0);
+      if (cost < low) { low = cost; best = i; }
+    }
+    if (best < 0) break;
+    out.push(l[best]);
+  }
+  return out.map((x) => x.id);
 }
 /** Tous les lieux d'un mode, dans un ordre qui ne dépend que des données. */
 export const idsOf = (mode: Mode, reg: string, sov: boolean): string[] => items(mode, reg, sov ? 'souverainete' : 'facile').all.map((x) => x.id).sort();

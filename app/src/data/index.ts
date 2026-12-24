@@ -10,13 +10,14 @@ export const SOVS: Sov[] = g.sovs;
 export const country = new Map(COUNTRIES.map((c) => [c.id, c]));
 export const currency = new Map(CURRENCIES.map((c) => [c.id, c]));
 const d = require('./divisions.json');
-export const ADM: Adm[] = d.adm;
+const lb = require('./liban.json'), us = require('./usa.json');
+export const ADM: Adm[] = [...d.adm, ...lb.adm];
 const f = require('./france.json');
-export const SPOTS: Record<string, Spot> = f.spots;
-/** Lieux de chaque sous-mode France, du plus connu au moins connu : [identifiant, rareté]. */
-export const LISTS: Partial<Record<Mode, [string, number][]>> = f.lists;
-export const OVERSEAS: Record<string, Region['b']> = f.boxes;
-export const ZONES: Zone[] = [...d.zones, ...f.zones];
+export const SPOTS: Record<string, Spot> = { ...f.spots, ...lb.spots, ...us.spots };
+/** Lieux de chaque sous-mode de France ou du Liban, du plus connu au moins connu : [identifiant, rareté]. */
+export const LISTS: Partial<Record<Mode, [string, number][]>> = { ...f.lists, ...lb.lists, ...us.lists };
+export const OVERSEAS: Record<string, Region['b']> = { ...f.boxes, ...us.boxes };
+export const ZONES: Zone[] = [...d.zones, ...f.zones, ...lb.zones, ...us.zones];
 /** Cadrage de chaque pays découpé, utilisé quand une partie mélange plusieurs pays. */
 export const BOXES: Record<Adm['g'], Region['b']> = d.boxes;
 export const region = new Map<string, Region>([...REGIONS, ...ZONES].map((r) => [r.id, r]));
@@ -27,6 +28,6 @@ const WHOLE = REGIONS.filter((r) => r.kind === 'w');
 export const zonesOf = (m: Mode): Region[] => own.get(m) ?? WHOLE;
 export const FLAGS: Record<string, string> = require('./flags.json');
 /** Cartes en texte GeoJSON : transmises telles quelles à MapLibre, décodées une seule fois pour savoir ce qu'on touche. */
-export const GEOTXT: { monde: string; contestes: string; fleuves: string; divisions: string; alsace: string; paris: string; trame: string; rues: string; metro: string; reperes: string; reperesfr: string; localalsace: string; localparis: string } = require('./cartes.json');
+export const GEOTXT: { monde: string; contestes: string; fleuves: string; divisions: string; alsace: string; paris: string; trame: string; rues: string; metro: string; reperes: string; reperesfr: string; localalsace: string; localparis: string; liban: string; localliban: string } = require('./cartes.json');
 const parsed: Partial<Record<keyof typeof GEOTXT, FeatureCollection>> = {};
 export const geo = (k: keyof typeof GEOTXT): FeatureCollection => (parsed[k] ??= JSON.parse(GEOTXT[k]));

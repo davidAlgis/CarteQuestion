@@ -7,8 +7,8 @@ import { AppCtx, type Ctx, type Route } from './src/app-context';
 import { STR } from './src/i18n';
 import { learnAll } from './src/logic/collection';
 import { findCode } from './src/logic/share-code';
-import { FRANCE } from './src/logic/game';
-import { France, Levels, Menu } from './src/screens/Browse';
+import { folderOf } from './src/logic/game';
+import { Submenu, Levels, Menu } from './src/screens/Browse';
 import { Collection } from './src/screens/Collection';
 import { Duel } from './src/screens/Duel';
 import { Melange } from './src/screens/Melange';
@@ -41,7 +41,8 @@ export default function App() {
     const b = BackHandler.addEventListener('hardwareBackPress', () => {
       if (route.s === 'menu') return false;
       if (route.s === 'game') return false; // géré par l'écran de jeu, appelé ensuite
-      setRoute(route.s === 'diff' && FRANCE.includes(route.mode) ? { s: 'france' } : route.s === 'result' && route.mode === 'melange' ? { s: 'melange' } : (route.s === 'result' && !route.shared) || route.s === 'col' ? { s: 'diff', mode: route.mode as Mode, reg: route.reg } : { s: 'menu' });
+      const up = route.s === 'diff' ? folderOf(route.mode) : undefined;
+      setRoute(up ? { s: 'folder', f: up } : route.s === 'result' && route.mode === 'melange' ? { s: 'melange' } : (route.s === 'result' && !route.shared) || route.s === 'col' ? { s: 'diff', mode: route.mode as Mode, reg: route.reg } : { s: 'menu' });
       return true;
     });
     return () => b.remove();
@@ -67,7 +68,7 @@ export default function App() {
     <SafeAreaProvider>
       <AppCtx.Provider value={ctx}>
         <StatusBar style="dark" />
-        {route.s === 'menu' ? <Menu /> : route.s === 'france' ? <France /> : route.s === 'diff' ? <Levels mode={route.mode} reg={route.reg} /> : route.s === 'duel' ? <Duel key={route.code} code={route.code} host={route.host} /> : route.s === 'melange' ? <Melange /> : route.s === 'col' ? <Collection mode={route.mode} reg={route.reg} />
+        {route.s === 'menu' ? <Menu /> : route.s === 'folder' ? <Submenu f={route.f} /> : route.s === 'diff' ? <Levels mode={route.mode} reg={route.reg} /> : route.s === 'duel' ? <Duel key={route.code} code={route.code} host={route.host} /> : route.s === 'melange' ? <Melange /> : route.s === 'col' ? <Collection mode={route.mode} reg={route.reg} />
           : route.s === 'game' ? <Play key={route.n} mode={route.mode} reg={route.reg} diff={route.diff} code={route.code} /> : <Result r={route} />}
       </AppCtx.Provider>
     </SafeAreaProvider>

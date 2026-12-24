@@ -2,7 +2,7 @@ import { zonesOf } from '../data';
 import type { Saved } from '../store';
 import type { Diff, Level, Mode, Pick } from '../types';
 import { EMPTY, learn, type Mem } from './collection';
-import { layGame, MODES, pickIds, shuffle, type Game, type Question } from './game';
+import { layGame, MODES, pickIds, pickRamp, type Game, type Question } from './game';
 
 /** Une question et la carte qui va avec. Tant que `leg` ne change pas, la carte reste la même. */
 export type Step = { game: Game; q: Question; leg: number };
@@ -16,10 +16,22 @@ export const LIVES = 3;
 export const MIXED = 10;
 /** Tout ce qu'on peut mélanger. */
 export const PICKS: Pick[] = [...MODES, 'souverainete'];
+/** Modes à cocher soi-même dans le Grand mélange. */
+export const OPT_IN: Pick[] = ['lbreg', 'lbville'];
+/** Modes cochés par le joueur. */
+export const chosen = (s: Saved) => PICKS.filter((p) => (OPT_IN.includes(p) ? !!s.on?.includes(p) : !s.off?.includes(p)));
+/** Ce qu'il faut enregistrer pour une sélection. */
+export const choice = (l: Pick[]): Partial<Saved> => ({ off: PICKS.filter((p) => !OPT_IN.includes(p) && !l.includes(p)), on: OPT_IN.filter((p) => l.includes(p)) });
 /** Graines possibles : 30 bits. */
 export const SEEDS = 2 ** 30;
 export const newSeed = () => Math.floor(Math.random() * SEEDS);
 const ramp = (i: number): Diff => (i < 10 ? 'facile' : i < 30 ? 'normal' : 'difficile');
+/** Difficulté de la question i, de 0 à 1 : elle monte à chaque question, jusqu'au maximum à la 40e en Arcade. Le quiz de 10 questions s'arrête aux deux tiers. */
+const level01 = (i: number, arcade: boolean) => Math.min(1, i / (arcade ? 40 : 13));
+/** Dans un mélange, difficulté à partir de laquelle un mode entre en jeu : les lieux contestés ou les stations de métro ne tombent pas au début. */
+export const ENTRY: Record<Pick, number> = { pays: 0, drapeau: 0, capitale: 0, ville: 0, devise: 0.1, fleuve: 0.1, villefr: 0.1, usa: 0.2, usville: 0.15, pref: 0.2, dept: 0.25, mix: 0.35, rues: 0.35, metro: 0.4, alsace: 0.4, lbville: 0.35, lbreg: 0.4, sspref: 0.45, souverainete: 0.6 };
+/** Questions posées sur une même carte en Arcade. */
+const legSize = (i: number) => (i < 10 ? 10 : i < 25 ? 15 : 25);
 export const modeOf = (p: Pick): Mode => (p === 'souverainete' ? 'pays' : p);
 export const pickOf = (mode: Mode, level: Level): Pick => (level === 'souverainete' ? level : mode);
 
@@ -37,25 +49,32 @@ export function rng(seed: number, k: number) {
 export function makeRun(mode: Mode | 'melange', level: Level, mine: Saved['col'], picks: Pick[] = PICKS, seed = newSeed(), given: Leg[] = []): Run {
   const arcade = level === 'arcade', mixed = mode === 'melange', col = given.length ? {} : mine;
   const legs: Leg[] = [], steps: Step[] = [], asked = new Set<string>();
-  let bag: Pick[] = [], mem: Mem = (mixed ? undefined : col[mode]) ?? EMPTY;
+  const lately: string[] = [], first = Math.min(...picks.map((p) => ENTRY[p]));
+  let mem: Mem = (mixed ? undefined : col[mode]) ?? EMPTY;
   const diffAt = (p: Pick): Diff => (p === 'souverainete' ? p : arcade ? ramp(steps.length) : mixed ? 'normal' : (level as Diff));
   const choose = (rnd: () => number): Leg => {
     if (!mixed) {
-      const pick = pickOf(mode, level), all = pickIds(mode, zonesOf(mode)[0].id, diffAt(pick), mem, rnd);
-      let ids = all.filter((id) => !asked.has(pick + id));
-      if (!ids.length) { asked.clear(); ids = all; }
+      const pick = pickOf(mode, level), reg = zonesOf(mode)[0].id, i = steps.length;
+      if (!arcade) return { pick, ids: pickIds(mode, reg, diffAt(pick), mem, rnd) };
+      const ts = Array.from({ length: legSize(i) }, (_, k) => level01(i + k, true));
+      const ids = pickRamp(mode, reg, false, ts, mem, (q) => asked.has(pick + q.id), rnd);
+      // Tous les lieux sont passés : on repart, en évitant seulement ceux de la carte précédente.
+      if (ids.some((id) => asked.has(pick + id))) { const last = new Set(legs[legs.length - 1].ids); asked.clear(); for (const id of last) asked.add(pick + id); }
       return { pick, ids };
     }
-    // Chaque mode coché passe une fois avant qu'un autre ne revienne.
-    if (!bag.length) { bag = shuffle(picks, rnd); if (bag.length > 1 && bag[0] === legs[legs.length - 1]?.pick) bag.push(bag.shift()!); }
-    const pick = bag.shift()!, m = modeOf(pick), free = shuffle(pickIds(m, zonesOf(m)[0].id, diffAt(pick), col[m] ?? EMPTY, rnd), rnd);
-    return { pick, ids: [free.find((id) => !asked.has(pick + id)) ?? free[0]] };
+    // Les modes les plus durs n'entrent qu'en cours de route, et un mode ne revient qu'après la plupart des autres.
+    const t = level01(steps.length, arcade), open = picks.filter((p) => ENTRY[p] - first <= t + 1e-9);
+    const rest = new Set(legs.slice(-Math.min(open.length - 1, Math.ceil(open.length * 0.7)) || legs.length).map((l) => l.pick));
+    const ready = open.filter((p) => !rest.has(p)), pick = ready[Math.floor(rnd() * ready.length)], m = modeOf(pick), start = ENTRY[pick] - first;
+    // Un même pays ne revient pas tout de suite sous une autre forme : drapeau, puis capitale, puis devise.
+    const skip = (q: Question) => asked.has(pick + q.id) || (q.answers.length < 4 && q.answers.some((a) => lately.includes(a)));
+    return { pick, ids: pickRamp(m, zonesOf(m)[0].id, pick === 'souverainete', [(t - start) / Math.max(0.2, 1 - start)], col[m] ?? EMPTY, skip, rnd, true) };
   };
   const more = () => {
     const k = legs.length, leg = given[k] ?? choose(rng(seed, 2 * k)), m = modeOf(leg.pick);
     const game = layGame(m, zonesOf(m)[0].id, diffAt(leg.pick), leg.ids, rng(seed, 2 * k + 1));
     legs.push(leg);
-    for (const q of game.questions) { steps.push({ game, q, leg: k }); asked.add(leg.pick + q.id); }
+    for (const q of game.questions) { steps.push({ game, q, leg: k }); asked.add(leg.pick + q.id); if (mixed) { lately.push(...(q.answers.length < 4 ? q.answers : [])); lately.splice(0, lately.length - 25); } }
     mem = learn(mem, leg.ids.map((id): [string, boolean] => [id, true])).mem;
   };
   more();

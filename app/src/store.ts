@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Mem } from './logic/collection';
 import type { Lang, Level, Mode, Pick } from './types';
 export type Best = { good: number; total: number; time: number; bonus: number };
-export type Saved = { /** Derniers scores, par graine : sert à comparer quand l'autre renvoie le sien. */ duels?: Record<string, Best>; lang?: Lang; sound: boolean; /** Routes, rivières et lacs sur les cartes. */ guides: boolean; /** Modes décochés du Grand mélange. */ off?: Pick[]; best: Record<string, Best>; /** Lieux posés et trouvés, par mode. */ col: Partial<Record<Mode, Mem>> };
+export type Saved = { /** Derniers scores, par graine : sert à comparer quand l'autre renvoie le sien. */ duels?: Record<string, Best>; lang?: Lang; sound: boolean; /** Routes, rivières et lacs sur les cartes. */ guides: boolean; /** Modes décochés du Grand mélange. */ off?: Pick[]; /** Modes facultatifs ajoutés au Grand mélange. */ on?: Pick[]; best: Record<string, Best>; /** Lieux posés et trouvés, par mode. */ col: Partial<Record<Mode, Mem>> };
 const KEY = 'cartequestion.v1';
 export const bestKey = (m: Mode | 'melange', r: string, d: Level) => `${m}/${r}/${d}`;
 /** Le record est le nombre de bonnes réponses ; le bonus départage les égalités. */

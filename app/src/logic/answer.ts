@@ -5,7 +5,7 @@ import type { Game, Question } from './game';
 
 const adm = new Map(ADM.map((a) => [a.id, a]));
 const river = new Map(RIVERS.map((r) => [r.id, r])), city = new Map(CITIES.map((c) => [c.id, c])), sov = new Map(SOVS.map((s) => [s.id, s]));
-const place = (k: Kind, id: string): { n: L10n; pt: Pt } => (k === 'spot' || k === 'street' ? { n: { fr: SPOTS[id].n, en: SPOTS[id].n }, pt: SPOTS[id].p } : k === 'adm' ? adm.get(id)! : k === 'poly' ? country.get(id)! : k === 'river' ? river.get(id)! : k === 'city' ? city.get(id)! : sov.get(id)!);
+const place = (k: Kind, id: string): { n: L10n; pt: Pt } => (k === 'spot' || k === 'street' ? { n: { fr: SPOTS[id].n, en: SPOTS[id].e ?? SPOTS[id].n }, pt: SPOTS[id].p } : k === 'adm' ? adm.get(id)! : k === 'poly' ? country.get(id)! : k === 'river' ? river.get(id)! : k === 'city' ? city.get(id)! : sov.get(id)!);
 export const nameOf = (k: Kind, id: string, l: Lang) => place(k, id).n[l];
 export const pointOf = (k: Kind, id: string) => place(k, id).pt;
 const sq = (n: number) => (n >= 1000 ? Math.round(n) : Math.round(n * 100) / 100);
@@ -17,7 +17,11 @@ export function details(g: Game, q: Question, l: Lang): { flag?: string; facts: 
   const t = STR[l], id = q.answers[0];
   if (g.kind === 'spot' || g.kind === 'street') {
     const s = SPOTS[id], f: [string, string][] = [], arr = s.a?.map((x) => ordinal(x, l)).join(', ');
-    if (s.d) {
+    if (s.d && adm.get(s.d)!.gov) f.push([t.district, adm.get(s.d)!.n[l]], [t.governorate, adm.get(s.d)!.gov![l]]);
+    else if (s.d && adm.get(s.d)!.g === 'US') {
+      if (s.s) f.push([t.status, t.stateCapital]);
+      f.push([t.state, adm.get(s.d)!.n[l]], [t.pop, `${num(s.h!, l)} ${t.hab}`]);
+    } else if (s.d) {
       const d = adm.get(s.d)!;
       if (s.s) f.push([t.status, s.s === 1 ? t.prefecture : t.subprefecture]);
       f.push([t.department, `${d.n[l]} (${d.no})`]);
@@ -31,9 +35,11 @@ export function details(g: Game, q: Question, l: Lang): { flag?: string; facts: 
     const a = adm.get(id)!, f: [string, string][] = [];
     if (g.mode === 'mix') f.push([t.country, t.admCountry[a.g]]);
     if (a.no) f.push([t.number, a.no]);
-    if (a.cap) f.push([a.g === 'FRD' ? t.prefecture : t.capital, a.cap[l]]);
+    if (a.cap) f.push([a.g === 'FRD' ? t.prefecture : a.gov ? t.seat : t.capital, a.cap[l]]);
+    if (a.gov) f.push([t.governorate, a.gov[l]]);
     if (a.up) f.push([t.region, adm.get(a.up)!.n[l]]);
-    f.push([t.pop, `${num(a.pop, l)} ${t.hab}`], [t.area, `${num(a.area, l)} km²`]);
+    if (a.pop) f.push([t.pop, `${num(a.pop, l)} ${t.hab}`]);
+    f.push([t.area, `${num(a.area, l)} km²`]);
     return { facts: f };
   }
   if (g.kind === 'poly') {

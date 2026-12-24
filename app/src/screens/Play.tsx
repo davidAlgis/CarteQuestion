@@ -5,7 +5,7 @@ import { useApp } from '../app-context';
 import { region } from '../data';
 import { buzz } from '../haptics';
 import { closeness, type Close } from '../logic/proximity';
-import { makeRun, PICKS } from '../logic/run';
+import { chosen, makeRun } from '../logic/run';
 import { decode, encode } from '../logic/share-code';
 import { details, nameOf, pointOf } from '../logic/answer';
 import { isFound, learnAll } from '../logic/collection';
@@ -28,7 +28,7 @@ export function Play({ mode, reg, diff, code }: { mode: Mode | 'melange'; reg: s
   const { run, foe, shared } = useMemo(() => {
     const d = code ? decode(code) : null;
     if (d && typeof d === 'object') return { run: makeRun(d.mode, d.level, {}, d.picks, d.seed, d.legs), foe: d.foe, shared: true };
-    return { run: makeRun(mode, diff, saved.col, PICKS.filter((p) => !saved.off?.includes(p))), foe: undefined, shared: false };
+    return { run: makeRun(mode, diff, saved.col, chosen(saved)), foe: undefined, shared: false };
   }, []);
   const pad = { t: ins.top + 78, b: ins.bottom + 170, s: 14 };
 
@@ -66,7 +66,8 @@ export function Play({ mode, reg, diff, code }: { mode: Mode | 'melange'; reg: s
     }
   }, [q, home, game]);
 
-  const late = useCallback(() => answer(null), [answer]);
+  // À la fin du chrono, le lieu en surbrillance compte comme réponse.
+  const at = useRef<Pt | undefined>(undefined), late = useCallback(() => answer(sel, sel ? at.current : undefined), [answer, sel]);
 
   const seen = () => out.current.map((o, k) => ({ g: run.at(k).game, q: run.at(k).q, ok: o.ok }));
   /** Les lieux contestés ne se collectionnent pas. */
@@ -99,11 +100,11 @@ export function Play({ mode, reg, diff, code }: { mode: Mode | 'melange'; reg: s
   const label = useMemo(() => (ans ? { pt: pointOf(game.kind, ans.right), text: nameOf(game.kind, ans.right, lang), ok: ans.ok } : null), [ans, lang]);
   // Première touche : le lieu s'allume. Seconde touche sur le même lieu : la réponse est validée.
   const tap = useRef<(id: string | null, at: Pt) => void>(() => {});
-  tap.current = (id, at) => {
+  tap.current = (id, pt) => {
     if (ans || halt) return;
     if (!id) setHint((v) => v + 1);
-    else if (id === sel) answer(id, at);
-    else { setSel(id); play('tap'); buzz('tap'); }
+    else if (id === sel) answer(id, pt);
+    else { at.current = pt; setSel(id); play('tap'); buzz('tap'); }
   };
   const onTap = useCallback((id: string | null, at: Pt) => tap.current(id, at), []);
 

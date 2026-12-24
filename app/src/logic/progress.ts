@@ -1,13 +1,13 @@
 import { zonesOf } from '../data';
 import type { Saved } from '../store';
-import type { Entry, Mode } from '../types';
+import type { Folder, Mode } from '../types';
 import { countFound } from './collection';
-import { FRANCE, placeCount } from './game';
+import { FOLDERS, isFolder, placeCount } from './game';
 
 export type Progress = { done: number; total: number };
-/** Lieux trouvés sur lieux à trouver, pour un mode ou pour toute la France. */
-export function progress(col: Saved['col'], entry: Mode | 'france'): Progress {
-  if (entry === 'france') return FRANCE.map((m) => progress(col, m)).reduce((a, b) => ({ done: a.done + b.done, total: a.total + b.total }));
+/** Lieux trouvés sur lieux à trouver, pour un mode ou pour tout un dossier. */
+export function progress(col: Saved['col'], entry: Mode | Folder): Progress {
+  if (isFolder(entry)) return FOLDERS[entry].map((m) => progress(col, m)).reduce((a, b) => ({ done: a.done + b.done, total: a.total + b.total }));
   const total = placeCount(entry, zonesOf(entry)[0].id);
   return { done: Math.min(total, countFound(col[entry])), total };
 }

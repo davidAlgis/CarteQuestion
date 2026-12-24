@@ -9,6 +9,15 @@ export const isFound = (m: Mem | undefined, id: string) => !!m && ((m.s[id] ?? 0
 export const toReview = (m: Mem | undefined, id: string) => !!m && ((m.s[id] ?? 0) & 2) === 2;
 /** Nombre de parties écoulées depuis que le lieu a été posé (1 = la partie précédente). */
 export const age = (m: Mem, id: string) => m.g + 1 - (m.s[id] >> 2);
+/** Nombre de lieux posés depuis chaque lieu, d'après l'ordre des parties : 0 = vu à la dernière partie, infini = jamais vu. */
+export function since(m: Mem): (id: string) => number {
+  const by = new Map<number, number>();
+  for (const k in m.s) { const g = m.s[k] >> 2; by.set(g, (by.get(g) ?? 0) + 1); }
+  const after = new Map<number, number>();
+  let n = 0;
+  for (const g of [...by.keys()].sort((a, b) => b - a)) { after.set(g, n); n += by.get(g)!; }
+  return (id) => (id in m.s ? after.get(m.s[id] >> 2)! : Infinity);
+}
 export const countFound = (m?: Mem) => { let n = 0; if (m) for (const k in m.s) n += m.s[k] & 1; return n; };
 
 /** Retient une partie. Un lieu trouvé reste acquis, même raté plus tard : il revient seulement à la révision. */
