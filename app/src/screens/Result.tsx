@@ -2,9 +2,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp, type Route } from '../app-context';
-import { region } from '../data';
 import { clock, num } from '../i18n';
-import { FRANCE } from '../logic/game';
 import { play } from '../sound';
 import { C, F } from '../theme';
 import { Icon } from '../ui/Icons';
@@ -25,7 +23,7 @@ export function Result({ r }: { r: Extract<Route, { s: 'result' }> }) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.cream }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingTop: ins.top + 24, paddingBottom: ins.bottom + 24 }}>
       <View style={{ width: '100%', maxWidth: 460, gap: 14 }}>
-        <Pop><T style={[st.soft, { textAlign: 'center' }]}>{FRANCE.includes(r.mode) ? `${t.modes[r.mode]} · ${t.diffs[r.diff]}` : `${t.modes[r.mode]} · ${region.get(r.reg)!.n[lang]} · ${t.diffs[r.diff]}`}</T></Pop>
+        <Pop><T style={[st.soft, { textAlign: 'center' }]}>{`${t.modes[r.mode]} · ${t.diffs[r.diff]}`}</T></Pop>
         <Pop i={2}><View style={{ backgroundColor: C.paper, borderRadius: 28, borderWidth: 3, borderColor: C.ink, padding: 22 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>{[0, 1, 2].map((k) => <Pop key={k} i={6 + k * 5}><Icon g="star" size={k === 1 ? 58 : 46} color={k < stars ? C.gold : '#E9DCC8'} /></Pop>)}</View>
           <Jolt k={done ? 1 : 0} kind="bump" style={{ alignItems: 'center' }}><Confetti k={done && ratio >= 0.6 ? 1 : 0} big /><T style={{ fontFamily: F.title, fontSize: 66, lineHeight: 76 }}>{`${n}/${r.res.total}`}</T></Jolt>

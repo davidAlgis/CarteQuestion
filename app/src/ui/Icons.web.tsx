@@ -1,5 +1,4 @@
 import Svg, { Circle, Ellipse, G, Line, Path, Rect } from 'react-native-svg';
-import { SIL } from '../data/silhouettes';
 import { C } from '../theme';
 import type { Diff, Entry } from '../types';
 
@@ -65,17 +64,6 @@ export function ModeArt({ m, size = 92 }: { m: Entry; size?: number }) {
   );
 }
 
-export function RegionArt({ id, w, h }: { id: string; w: number; h: number }) {
-  const s = SIL[id];
-  const m = 5;
-  return (
-    <Svg width={w} height={h} viewBox={`${-m} ${-m} ${s.w + 2 * m} ${s.h + 2 * m}`} preserveAspectRatio="xMidYMid meet">
-      <Path d={s.off} fill={C.paper} opacity={0.55} /><Path d={s.on} fill={C.orange} stroke={C.ink} strokeWidth={id === 'monde' || id === 'mx-tout' ? 0.25 : id === 'fr-metro' || id === 'mx-europe' ? 0.4 : 0.6} strokeLinejoin="round" />
-      {s.pts.map(([x, y], i) => <Circle key={i} cx={x} cy={y} r={2.4} fill={C.orange} stroke={C.ink} strokeWidth={0.7} />)}
-    </Svg>
-  );
-}
-
 export function DiffArt({ d, size = 70 }: { d: Diff; size?: number }) {
   const ink = { stroke: C.ink, strokeWidth: 3, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
   return (
@@ -88,7 +76,7 @@ export function DiffArt({ d, size = 70 }: { d: Diff; size?: number }) {
   );
 }
 
-export type Glyph = 'back' | 'close' | 'sound' | 'mute' | 'next' | 'star' | 'check' | 'cross' | 'clock' | 'lock' | 'plus' | 'minus' | 'home';
+export type Glyph = 'back' | 'close' | 'sound' | 'mute' | 'next' | 'star' | 'check' | 'cross' | 'clock' | 'lock' | 'pause' | 'plus' | 'minus' | 'home';
 export function Icon({ g, size = 24, color = C.ink }: { g: Glyph; size?: number; color?: string }) {
   const p = { stroke: color, strokeWidth: 2.6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
   return (
@@ -96,6 +84,7 @@ export function Icon({ g, size = 24, color = C.ink }: { g: Glyph; size?: number;
       {g === 'back' && <Path {...p} d="M15 5l-7 7 7 7" />}
       {g === 'next' && <Path {...p} d="M9 5l7 7-7 7" />}
       {(g === 'close' || g === 'cross') && <Path {...p} d="M6 6l12 12M18 6L6 18" />}
+      {g === 'pause' && <Path {...p} d="M8.500 6v12M15.500 6v12" />}
       {g === 'check' && <Path {...p} d="M5 13l5 5L19 7" />}
       {(g === 'sound' || g === 'mute') && <Path {...p} fill={color} d="M4 10v4h3l5 4V6L7 10z" />}
       {g === 'sound' && <Path {...p} d="M16 9c1.6 1.8 1.6 4.2 0 6M18.6 6.6c3 3 3 7.800 0 10.800" />}

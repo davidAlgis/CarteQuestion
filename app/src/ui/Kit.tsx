@@ -78,11 +78,11 @@ export function Flag({ id, h }: { id: string; h: number }) {
 }
 
 /** Pastille « terminées / total ». */
-export function Badge({ p, label, style }: { p: Progress; label: string; style?: StyleProp<ViewStyle> }) {
-  const all = p.done === p.total;
+export function Badge({ p, pct, label, style }: { p: Progress; pct?: boolean; label: string; style?: StyleProp<ViewStyle> }) {
+  const all = p.done === p.total, txt = pct ? `${Math.floor((100 * p.done) / p.total)}\u00a0%` : `${p.done}/${p.total}`;
   return (
-    <View accessibilityLabel={`${p.done}/${p.total} ${label}`} style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 11, paddingHorizontal: 8, height: 22, backgroundColor: all ? C.tea : p.done ? '#FFE3A1' : C.cream }, style]}>
-      {all ? <Icon g="check" size={14} /> : null}<T style={{ fontFamily: F.bold, fontSize: 13, lineHeight: 18 }}>{`${p.done}/${p.total}`}</T>
+    <View accessibilityLabel={`${txt} ${label}`} style={[{ flexDirection: 'row', alignItems: 'center', gap: 2, borderRadius: 11, paddingHorizontal: 8, height: 22, backgroundColor: all ? C.tea : p.done ? '#FFE3A1' : C.cream }, style]}>
+      {all ? <Icon g="check" size={14} /> : null}<T style={{ fontFamily: F.bold, fontSize: 13, lineHeight: 18 }}>{txt}</T>
     </View>
   );
 }

@@ -28,7 +28,8 @@ export function Play({ mode, reg, diff }: { mode: Mode; reg: string; diff: Diff 
   const [sel, setSel] = useState<string | null>(null);
   const [ans, setAns] = useState<Answer | null>(null);
   const [focus, setFocus] = useState<MView | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  /** Partie arrêtée : chrono figé et carte cachée, pour ne pas chercher la réponse hors du temps. */
+  const [halt, setHalt] = useState<null | 'pause' | 'quit'>(null);
   const [hint, setHint] = useState(0);
   const out = useRef<Outcome[]>([]);
   const used = useRef(0);
@@ -64,13 +65,13 @@ export function Play({ mode, reg, diff }: { mode: Mode; reg: string; diff: Diff 
   }, [i, game, lang]);
 
   useEffect(() => {
-    if (!ans || leaving) return;
+    if (!ans || halt) return;
     const id = setTimeout(next, (ans.ok ? SHOW.good : SHOW.bad) * 1000);
     return () => clearTimeout(id);
-  }, [ans, leaving, next]);
+  }, [ans, halt, next]);
 
   useEffect(() => {
-    const b = BackHandler.addEventListener('hardwareBackPress', () => { setLeaving((v) => !v); return true; });
+    const b = BackHandler.addEventListener('hardwareBackPress', () => { setHalt((v) => (v ? null : 'quit')); return true; });
     return () => b.remove();
   }, []);
 
@@ -79,7 +80,7 @@ export function Play({ mode, reg, diff }: { mode: Mode; reg: string; diff: Diff 
   // Première touche : le lieu s'allume. Seconde touche sur le même lieu : la réponse est validée.
   const tap = useRef<(id: string | null) => void>(() => {});
   tap.current = (id) => {
-    if (ans || leaving) return;
+    if (ans || halt) return;
     if (!id) setHint((v) => v + 1);
     else if (id === sel) answer(id);
     else { setSel(id); play('tap'); buzz('tap'); }
@@ -91,7 +92,7 @@ export function Play({ mode, reg, diff }: { mode: Mode; reg: string; diff: Diff 
       <MapView game={game} land={land} marks={marks} home={home} focus={focus} label={label} group={q.g} onTap={onTap} />
 
       <View pointerEvents="box-none" style={[s.top, { top: ins.top + 10 }]}>
-        <Press label={t.leave} onPress={() => setLeaving(true)} radius={18} inner={s.round}><Icon g="close" /></Press>
+        <Press label={t.leave} onPress={() => setHalt('quit')} radius={18} inner={s.round}><Icon g="close" /></Press>
         <View style={s.hud}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Jolt k={ans?.ok ? i + 1 : 0} kind="bump" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon g="star" size={22} color={C.gold} /><T style={[st.h3, { color: C.paper, fontSize: 21 }]}>{String(good)}</T></Jolt>
@@ -99,6 +100,7 @@ export function Play({ mode, reg, diff }: { mode: Mode; reg: string; diff: Diff 
           </View>
           <View style={s.track}><View style={[s.fill, { width: `${((i + (ans ? 1 : 0)) / game.questions.length) * 100}%` }]} /></View>
         </View>
+        <Press label={t.pause} onPress={() => setHalt('pause')} radius={18} inner={s.round}><Icon g="pause" /></Press>
       </View>
 
       {i === 0 && !ans && !hint ? <Hint text={t.explore} bottom={pad.b + 8} ms={3200} /> : null}
@@ -108,25 +110,25 @@ export function Play({ mode, reg, diff }: { mode: Mode; reg: string; diff: Diff 
         <Jolt k={ans && !ans.ok ? i + 1 : 0} kind="shake" style={{ width: '100%', maxWidth: 560 }}>
           <Confetti k={ans?.ok ? i + 1 : 0} />
           <Pop key={i + (ans ? 'a' : 'q')} from={ans ? 10 : 40}>
-            {ans ? <Reveal ans={ans} game={game} q={q} onNext={next} /> : (
+            {ans ? <Reveal ans={ans} game={game} q={q} run={!halt} onNext={next} /> : (
               <View style={s.card}>
                 {sel ? <Jolt k={1} kind="bump" key={sel}><T style={{ textAlign: 'center', fontFamily: F.mid, fontSize: 15 }}>{t.confirm}</T></Jolt> : <T style={[st.soft, { textAlign: 'center', fontSize: 15 }]}>{q.g ? t.askAdm[q.g] : t.ask[mode]}</T>}
                 <View style={{ minHeight: 62, justifyContent: 'center', marginVertical: 4 }}>
                   {q.flag ? <Flag id={q.flag} h={72} /> : <T style={[st.h2, { fontSize: 29, textAlign: 'center' }]} lines={2} fit>{q.label[lang]}</T>}
                 </View>
-                <TimeBar run={!leaving} used={used} onEnd={late} />
+                <TimeBar run={!halt} used={used} onEnd={late} />
               </View>
             )}
           </Pop>
         </Jolt>
       </View>
 
-      {leaving ? (
-        <View style={s.veil}><Pop style={{ width: '88%', maxWidth: 380 }}>
+      {halt ? (
+        <View style={s.veil}><Pop key={halt} style={{ width: '88%', maxWidth: 380 }}>
           <View style={[s.card, { padding: 22, gap: 8 }]}>
-            <T style={[st.h2, { textAlign: 'center' }]}>{t.quit}</T><T style={[st.soft, { textAlign: 'center', marginBottom: 10 }]}>{t.quitTxt}</T>
-            <Press label={t.stay} color={C.gold} edge={C.orange} onPress={() => setLeaving(false)} inner={s.btn}><T style={st.h3}>{t.stay}</T></Press>
-            <Press label={t.leave} onPress={() => go({ s: 'diff', mode, reg })} inner={s.btn}><T style={st.h3}>{t.leave}</T></Press>
+            <T style={[st.h2, { textAlign: 'center' }]}>{halt === 'quit' ? t.quit : t.paused}</T><T style={[st.soft, { textAlign: 'center', marginBottom: 10 }]}>{halt === 'quit' ? t.quitTxt : t.pausedTxt}</T>
+            <Press label={t.stay} color={C.gold} edge={C.orange} onPress={() => setHalt(null)} inner={s.btn}><T style={st.h3}>{t.stay}</T></Press>
+            <Press label={t.leave} onPress={() => (halt === 'quit' ? go({ s: 'diff', mode, reg }) : setHalt('quit'))} inner={s.btn}><T style={st.h3}>{t.leave}</T></Press>
           </View>
         </Pop></View>
       ) : null}
@@ -179,7 +181,7 @@ function TimeBar({ run, used, onEnd }: { run: boolean; used: RefObject<number>; 
   );
 }
 
-function Reveal({ ans, game, q, onNext }: { ans: Answer; game: ReturnType<typeof buildGame>; q: ReturnType<typeof buildGame>['questions'][0]; onNext: () => void }) {
+function Reveal({ ans, game, q, run, onNext }: { run: boolean; ans: Answer; game: ReturnType<typeof buildGame>; q: ReturnType<typeof buildGame>['questions'][0]; onNext: () => void }) {
   const { t, lang } = useApp();
   const d = details(game, q, lang);
   const same = game.mode === 'pays' || game.mode === 'drapeau' || game.kind === 'river' || game.kind === 'city' || game.kind === 'adm' || game.kind === 'spot' || game.kind === 'street';
@@ -199,7 +201,7 @@ function Reveal({ ans, game, q, onNext }: { ans: Answer; game: ReturnType<typeof
       </View>
       {d.note ? <T style={{ fontSize: 14, marginTop: 2 }}>{d.note}</T> : null}
       <Press label={t.next} color={C.gold} edge={C.orange} onPress={onNext} radius={16} style={{ marginTop: 10 }} inner={{ height: 44, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, overflow: 'hidden' }}>
-        <Slide from={0} to={1} ms={(ans.ok ? SHOW.good : SHOW.bad) * 1000} color={C.orange} opacity={0.35} />
+        <Slide from={0} to={1} ms={(ans.ok ? SHOW.good : SHOW.bad) * 1000} run={run} color={C.orange} opacity={0.35} />
         <T style={st.h3}>{t.next}</T><Icon g="next" size={20} />
       </Press>
     </View>
@@ -221,6 +223,6 @@ const s = StyleSheet.create({
   bottom: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
   card: { backgroundColor: C.paper, borderRadius: 24, padding: 14, borderWidth: 3, borderColor: C.ink },
   time: { flex: 1, height: 14, borderRadius: 8, backgroundColor: C.cream, overflow: 'hidden' },
-  veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(65,32,50,0.55)', alignItems: 'center', justifyContent: 'center' },
+  veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   btn: { height: 50, alignItems: 'center', justifyContent: 'center' },
 });

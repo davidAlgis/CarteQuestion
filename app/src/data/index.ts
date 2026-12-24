@@ -22,8 +22,9 @@ export const BOXES: Record<Adm['g'], Region['b']> = d.boxes;
 export const region = new Map<string, Region>([...REGIONS, ...ZONES].map((r) => [r.id, r]));
 const own = new Map<Mode, Zone[]>();
 for (const z of ZONES) own.set(z.mode, [...(own.get(z.mode) ?? []), z]);
-/** Zones proposées pour un mode : les régions du monde, ou le découpage propre au mode. */
-export const zonesOf = (m: Mode): Region[] => own.get(m) ?? REGIONS;
+const WHOLE = REGIONS.filter((r) => r.kind === 'w');
+/** Terrain de jeu d'un mode : le monde, ou le territoire propre au mode. */
+export const zonesOf = (m: Mode): Region[] => own.get(m) ?? WHOLE;
 export const FLAGS: Record<string, string> = require('./flags.json');
 /** Cartes en texte GeoJSON : transmises telles quelles à MapLibre, décodées une seule fois pour savoir ce qu'on touche. */
 export const GEOTXT: { monde: string; contestes: string; fleuves: string; divisions: string; alsace: string; paris: string; trame: string; rues: string; metro: string } = require('./cartes.json');

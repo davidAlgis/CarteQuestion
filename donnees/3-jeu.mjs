@@ -95,12 +95,9 @@ const flags={};const png=async(p)=>(await sharp(p,{density:120}).resize(180,120,
 const fi=c=>req.resolve('flag-icons/package.json').replace('package.json',`flags/4x3/${c}.svg`);const own=c=>new URL(`drapeaux/${c}.svg`,import.meta.url);
 for(const c of countries)flags[c.id]=await png(fs.readFileSync(fi(wc.find(w=>w.cca3==c.id).cca2.toLowerCase())));
 for(const s of SOVL)if(s[6])flags[s[0]]=await png(fs.readFileSync(s[6]==s[0]?own(s[6]):fi(s[6])));
-// --- silhouettes : points des petits pays
-const sil=J('int/silhouettes.json');const my=l=>-Math.log(Math.tan(Math.PI/4+l*Math.PI/360))*180/Math.PI;
-for(const[id,,,,b]of REG){const s=100/Math.max(b[2]-b[0],my(b[1])-my(b[3]));sil[id].pts=id=='monde'?[]:countries.filter(c=>c.small&&MEMB[id].includes(c.id)).map(c=>[+(((c.pt[0]<b[0]-20?c.pt[0]+360:c.pt[0])-b[0])*s).toFixed(1),+((my(c.pt[1])-my(b[3]))*s).toFixed(1)])}
 const strip=l=>l.map(({_v,_c,...x})=>x);const wr=(n,d)=>{fs.writeFileSync(new URL(n,OUT),JSON.stringify(d));console.log(n,(fs.statSync(new URL(n,OUT)).size/1024|0)+' Ko')};
 wr('../../app/src/data/game.json',{regions:REG.map(([id,fr,en,k,b])=>({id,n:{fr,en},kind:k||'w',b,m:MEMB[id]})),countries:strip(countries),currencies:strip(currencies),rivers:strip(rivers),cities:strip(cities),sovs});
-wr('flags.json',flags);wr('silhouettes.json',sil);wr('monde.json',W);wr('contestes.json',SG);
+wr('flags.json',flags);wr('monde.json',W);wr('contestes.json',SG);
 console.log('AVERT',warn.join('; ')||'aucun');console.log('pays',countries.length,'devises',currencies.length,'fleuves',rivers.length,'villes',cities.length,'contestes',sovs.length);
 const top=(l,a,b)=>[...l].sort((x,y)=>x.r-y.r).slice(a,b).map(x=>x.n.fr).join(', ');
 console.log('PAYS+',top(countries,0,12),'\nPAYS-',top(countries,-12));console.log('CAP',countries.map(c=>c.id+':'+c.cap.fr).join(' '));console.log('DEV',currencies.map(c=>c.n.fr+'='+c.co.length).join(', '));console.log('FL',[...rivers].sort((a,b)=>a.r-b.r).map(r=>`${r.n.fr}(${r.len},${r.co.slice(0,3)})`).join(', '));console.log('V+',top(cities,0,40),'\nV-',top(cities,-20));

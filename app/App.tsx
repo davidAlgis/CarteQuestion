@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppCtx, type Ctx, type Route } from './src/app-context';
 import { STR } from './src/i18n';
 import { FRANCE } from './src/logic/game';
-import { France, Levels, Menu, Regions } from './src/screens/Browse';
+import { France, Levels, Menu } from './src/screens/Browse';
 import { Play } from './src/screens/Play';
 import { Result } from './src/screens/Result';
 import { setSound } from './src/sound';
@@ -34,7 +34,7 @@ export default function App() {
     const b = BackHandler.addEventListener('hardwareBackPress', () => {
       if (route.s === 'menu') return false;
       if (route.s === 'game') return false; // géré par l'écran de jeu, appelé ensuite
-      setRoute(route.s === 'diff' ? FRANCE.includes(route.mode) ? { s: 'france' } : { s: 'region', mode: route.mode } : route.s === 'result' ? { s: 'diff', mode: route.mode, reg: route.reg } : { s: 'menu' });
+      setRoute(route.s === 'diff' && FRANCE.includes(route.mode) ? { s: 'france' } : route.s === 'result' ? { s: 'diff', mode: route.mode, reg: route.reg } : { s: 'menu' });
       return true;
     });
     return () => b.remove();
@@ -59,7 +59,7 @@ export default function App() {
     <SafeAreaProvider>
       <AppCtx.Provider value={ctx}>
         <StatusBar style="dark" />
-        {route.s === 'menu' ? <Menu /> : route.s === 'france' ? <France /> : route.s === 'region' ? <Regions mode={route.mode} /> : route.s === 'diff' ? <Levels mode={route.mode} reg={route.reg} />
+        {route.s === 'menu' ? <Menu /> : route.s === 'france' ? <France /> : route.s === 'diff' ? <Levels mode={route.mode} reg={route.reg} />
           : route.s === 'game' ? <Play key={route.n} mode={route.mode} reg={route.reg} diff={route.diff} /> : <Result r={route} />}
       </AppCtx.Provider>
     </SafeAreaProvider>

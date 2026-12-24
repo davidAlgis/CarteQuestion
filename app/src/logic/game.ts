@@ -41,17 +41,8 @@ function items(mode: Mode, reg: string, diff: Diff): { kind: Kind; all: Item[]; 
     return { kind: mode === 'rues' ? 'street' : 'spot', active: [], all: l.map(([id, r]) => ({ id, label: { fr: SPOTS[id].n, en: SPOTS[id].n }, answers: [id], r, box: !OVERSEAS[SPOTS[id].d!] ? undefined : far ? OVERSEAS[SPOTS[id].d!] : FAR, on: [id] })) };
   }
   if (diff === 'souverainete') {
-    const inReg = SOVS.filter((s) => s.reg.includes(reg));
-    const active = inReg.map((s) => s.id);
-    const mk = (list: typeof SOVS, label: (s: (typeof SOVS)[0]) => L10n, flag = false): Item[] =>
-      list.map((s) => ({ id: s.id, label: label(s), flag: flag ? s.id : undefined, answers: [s.id], r: 1, on: [s.id] }));
-    const all =
-      mode === 'pays' ? mk(inReg, (s) => s.n)
-      : mode === 'drapeau' ? mk(inReg.filter((s) => s.flag), (s) => s.n, true)
-      : mode === 'capitale' ? mk(inReg.filter((s) => s.cap), (s) => s.cap!)
-      : mode === 'devise' ? groupCurrency(inReg)
-      : [];
-    return { kind: 'sov', all, active };
+    const l = SOVS.filter((s) => s.reg.includes(reg));
+    return { kind: 'sov', active: l.map((s) => s.id), all: mode === 'pays' ? l.map((s) => ({ id: s.id, label: s.n, answers: [s.id], r: 1, on: [s.id] })) : [] };
   }
   if (mode === 'fleuve') {
     const l = RIVERS.filter((x) => reg === 'monde' || x.reg.includes(reg));
@@ -74,16 +65,6 @@ function items(mode: Mode, reg: string, diff: Diff): { kind: Kind; all: Item[]; 
   };
 }
 
-function groupCurrency(l: typeof SOVS): Item[] {
-  const by = new Map<string, Item>();
-  for (const s of l) {
-    if (!s.cur) continue;
-    const e = by.get(s.cur.fr);
-    if (e) { e.answers.push(s.id); e.on.push(s.id); } else by.set(s.cur.fr, { id: 'cur-' + s.id, label: s.cur, answers: [s.id], r: 1, on: [s.id] });
-  }
-  return [...by.values()];
-}
-
 /** Lieux dans lesquels on pioche : des plus connus (facile) à tous (difficile). */
 function pool(all: Item[], diff: Diff, free: boolean): Item[] {
   const s = [...all].sort((a, b) => a.r - b.r);
@@ -91,6 +72,9 @@ function pool(all: Item[], diff: Diff, free: boolean): Item[] {
   if (diff === 'normal') return s.slice(0, Math.max(25, Math.min(60, Math.ceil(s.length * 0.65))));
   return free ? s.slice(0, 100) : s;
 }
+
+/** Niveaux d'un mode : la souveraineté ne concerne que les pays. */
+export const levelsOf = (mode: Mode): Diff[] => DIFFS.filter((d) => d !== 'souverainete' || mode === 'pays');
 
 /** Table précalculée (outils/optimiser.mjs), pour ne rien recalculer à l'affichage des menus. */
 export const questionCount = (mode: Mode, reg: string, diff: Diff): number => (COUNTS as any)[mode][reg][DIFFS.indexOf(diff)];
@@ -100,10 +84,6 @@ export function computeCount(mode: Mode, reg: string, diff: Diff): number {
   if (all.length < MIN_ITEMS) return 0;
   const free = kind === 'river' || kind === 'city';
   return Math.min(pool(all, diff, free).length, COUNT[diff], CAP);
-}
-
-export function regionOpen(mode: Mode, reg: string): boolean {
-  return DIFFS.some((d) => questionCount(mode, reg, d) > 0);
 }
 
 export function buildGame(mode: Mode, reg: string, diff: Diff, rnd = Math.random): Game {

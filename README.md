@@ -43,18 +43,19 @@ Les données viennent de services vivants (Wikidata, INSEE, Ville de Paris…) :
 | Facile | 10 | les plus connus |
 | Normal | 25 | on creuse un peu |
 | Difficile | jusqu'à 50 | tous, en favorisant les plus rares |
-| Souveraineté | tous | 36 lieux contestés ou non reconnus |
+| Souveraineté (mode Pays seulement) | 36 | lieux contestés ou non reconnus |
 
 20 secondes par question. Une première touche met le lieu en surbrillance, une seconde sur le même lieu valide ; un lieu choisi mais non validé à la fin du temps compte comme une erreur.
-Les pastilles (3/90) comptent les difficultés terminées, quel que soit le score.
+Chaque mode se joue sur une seule carte : on choisit le mode, puis le niveau.
+Le bouton pause arrête le chrono et cache la carte.
+Le menu principal affiche le pourcentage de niveaux terminés, quel que soit le score.
 Le score est le nombre de bonnes réponses. Un bonus séparé tient compte de la rareté (×1 à ×3) et de la rapidité (×0,5 à ×1).
 La notoriété vient des consultations de Wikipédia (QRank), tempérées par la population pour les pays.
-Un niveau est grisé s'il compte moins de 3 lieux (par exemple les fleuves des Caraïbes).
 
 ## Choix à connaître
 - Pays : les 193 membres de l'ONU, le Vatican et la Palestine. Kosovo et Taïwan sont dans « Souveraineté ».
 - Frontières : version française de Natural Earth (Crimée en Ukraine), Sahara occidental séparé, Golan en Syrie.
-- France regroupe sept sous-modes, qui mènent directement au choix du niveau (pas de sous-régions ni de Souveraineté). Pour une question d'outre-mer, la carte s'y déplace :
+- France regroupe sept sous-modes. Pour une question d'outre-mer, la carte s'y déplace :
   - Départements : les 101, outre-mer compris.
   - Préfectures (101), et préfectures avec sous-préfectures (chefs-lieux d'arrondissement).
   - Villes de plus de 10 000 habitants, population communale INSEE, outre-mer compris (départements et régions seulement).

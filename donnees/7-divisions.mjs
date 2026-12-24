@@ -49,23 +49,12 @@ const adm=[];for(const g of Object.keys(BOX)){const l=ids(g).map(id=>{const e=W.
   if(g=='FRD'){o.no=id.slice(3).replace('GP','971').replace('MQ','972').replace('GF','973').replace('RE','974').replace('YT','976');if(reg2[id])o.up='FR-'+reg2[id]}
   const b=bb([F[id]]),k=px(BOX[g]),big=Math.sqrt(o.area)/111*k;o.small=OM.includes(id)&&id!='FR-GF'||(big<5&&!['FR-91','FR-92','FR-93','FR-94','FR-95'].includes(id));if(!o.n.fr||!o.n.en||!(o.pop>0)||!(o.area>0)||!o.pt||!o.pv)warn.push(id+' '+JSON.stringify(o));return o});
  l.sort((a,b)=>b.pv-a.pv).forEach((o,i)=>{o.r=+(i/(l.length-1)).toFixed(3);delete o.pv;if(!o.small)delete o.small});adm.push(...l)}
-const up=(...r)=>metro.filter(i=>r.includes(reg2[i])),us=s=>s.split(' ').map(x=>'US-'+x),all=(...g)=>g.flatMap(x=>x=='FRD'?metro:ids(x));
+const all=(...g)=>g.flatMap(x=>x=='FRD'?metro:ids(x));
 const Z=[
  // une seule zone : la métropole au départ, la carte se déplace pour l'outre-mer
  ['dept','fr-metro','France','France','w',[...metro,...OM],BOX.FRD],
  ['usa','us-tout','Tous les États','All states','w',ids('US'),BOX.US],
- ['usa','us-ne','Nord-Est','Northeast','c',us('ME NH VT MA RI CT NY NJ PA')],['usa','us-mw','Midwest','Midwest','c',us('OH MI IN IL WI MN IA MO ND SD NE KS')],['usa','us-sud','Sud','South','c',us('DE MD DC VA WV NC SC GA FL KY TN MS AL OK TX AR LA')],['usa','us-ouest','Ouest','West','c',us('ID MT WY NV UT CO AZ NM AK WA OR CA HI'),[-170,18.5,-102,71]],
- ['mix','mx-tout','Tout mélangé','Everything','w',all('US','DE','AU','CA','FRR','FRD','EN','IT','ES'),[-141,-44,154,72]],
- ['mix','mx-europe','Europe','Europe','c',all('DE','FRR','FRD','EN','IT','ES'),[-9.5,36,18.6,55.8]],['mix','mx-am','Amérique du Nord','North America','c',all('US','CA'),[-141,24.5,-52.6,72]],
- ['mix','mx-de','Allemagne','Germany','s',ids('DE')],['mix','mx-frr','Régions françaises','French regions','s',ids('FRR')],['mix','mx-en','Angleterre','England','s',ids('EN')],['mix','mx-it','Italie','Italy','s',ids('IT')],['mix','mx-es','Espagne','Spain','s',ids('ES'),BOX.ES],['mix','mx-ca','Canada','Canada','s',ids('CA'),BOX.CA],['mix','mx-au','Australie','Australia','s',ids('AU'),BOX.AU]];
+ ['mix','mx-tout','Tout mélangé','Everything','w',all('US','DE','AU','CA','FRR','FRD','EN','IT','ES'),[-141,-44,154,72]]];
 const zones=Z.map(([mode,id,fr,en,kind,m,b])=>({id,mode,kind,n:{fr,en},b:b||bb(m.map(i=>F[i])),m}));
 fs.writeFileSync(new URL('../app/src/data/divisions.json',here),JSON.stringify({adm,zones,boxes:BOX}));fs.copyFileSync(new URL('int/divisions.json',here),new URL('sortie/divisions.json',here));
-// silhouettes des zones
-const T=J('sortie/monde.json').features,my=l=>-Math.log(Math.tan(Math.PI/4+l*Math.PI/360))*180/Math.PI,sil={};const HID={US:'USA',DE:'DEU',AU:'AUS',CA:'CAN',FRD:'FRA',FRR:'FRA',IT:'ITA',ES:'ESP'};
-for(const z of zones){const b=z.b,x0=b[0],y0=my(b[3]),w=b[2]-b[0],h=my(b[1])-y0,s=100/Math.max(w,h),mg=Math.max(w,h)*.6,set=new Set(z.m);const gs=new Set(adm.filter(a=>set.has(a.id)).map(a=>a.g));if(gs.has('FRR')&&gs.has('FRD'))gs.delete('FRD');const hid=new Set([...gs].map(g=>HID[g]));
- let on='',off='';const add=(f,isOn)=>{for(const p of polys(f.geometry)){const r=p[0].map(([x,y])=>[x,my(Math.max(-60,Math.min(82,y)))]),xs=r.map(q=>q[0]),ys=r.map(q=>q[1]);if(Math.max(...xs)<x0-mg||Math.min(...xs)>b[2]+mg||Math.max(...ys)<y0-mg||Math.min(...ys)>y0+h+mg)continue;
-  let d='',X0=null,Y0=null,c=0;for(const[x,y]of r){const X=(x-x0)*s,Y=(y-y0)*s;if(X0==null||Math.hypot(X-X0,Y-Y0)>(isOn?.5:.9)){d+=(d?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1);X0=X;Y0=Y;c++}}if(c>2)isOn?on+=d+'Z':off+=d+'Z'}};
- for(const f of T)if(!hid.has(f.properties.id))add(f,false);for(const f of feats)if(gs.has(f.properties.g))add(f,set.has(f.properties.id));
- sil[z.id]={w:+(w*s).toFixed(1),h:+(h*s).toFixed(1),on,off,pts:[]}}
-fs.writeFileSync(new URL('sortie/silhouettes-zones.json',here),JSON.stringify(sil));
 console.log('divisions',adm.length,'zones',zones.map(z=>z.id+':'+z.m.length).join(' '),'\npetits',adm.filter(a=>a.small).map(a=>a.id).join(' '),'\nà vérifier',warn.join('\n')||'rien');for(const g of Object.keys(BOX))console.log(g,adm.filter(a=>a.g==g).slice(0,4).map(a=>a.n.fr).join(', '),'…',adm.filter(a=>a.g==g).slice(-3).map(a=>a.n.fr).join(', '));

@@ -48,22 +48,14 @@ const paris=FC([...T('land',arrS),...T('eau',seine)]);
 fs.writeFileSync(new URL('sortie/france.json',here),JSON.stringify({alsace:JSON.stringify(alsace),paris:JSON.stringify(paris),trame:JSON.stringify(FC([{type:'Feature',properties:{t:'trame'},geometry:tg}])),rues:JSON.stringify(rues),metro:JSON.stringify(FC(tl))}));
 // zones
 const Z=[],dz=D.zones.filter(z=>z.mode=='dept');const bb=ids=>{const b=[1e9,1e9,-1e9,-1e9];for(const i of ids){const[x,y]=spots[i].p;b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y)}const mx=(b[2]-b[0])*.05,my=(b[3]-b[1])*.05;return[b[0]-mx,b[1]-my,b[2]+mx,b[3]+my].map(p3)};
-const add=(mode,id,fr,en,kind,m,b,art,land)=>Z.push({id,mode,kind,n:{fr,en},b:b||bb(m),m,art,...(land&&{land})});
-for(const mode of['pref','sspref','villefr'])for(const z of dz){const s=new Set(z.m);const m=lists[mode].map(x=>x[0]).filter(i=>s.has(spots[i].d));add(mode,mode+z.id.slice(2),z.n.fr,z.n.en,z.kind,m,z.b,z.id,z.m)}
+const add=(mode,id,fr,en,kind,m,b,land)=>Z.push({id,mode,kind,n:{fr,en},b:b||bb(m),m,...(land&&{land})});
+for(const mode of['pref','sspref','villefr'])for(const z of dz){const s=new Set(z.m);const m=lists[mode].map(x=>x[0]).filter(i=>s.has(spots[i].d));add(mode,mode+z.id.slice(2),z.n.fr,z.n.en,z.kind,m,z.b,z.m)}
 const A=lists.alsace.map(x=>x[0]);add('alsace','al-tout','Toute l’Alsace','All of Alsace','w',A,[6.84,47.42,8.24,49.08],0);
 const PB=[2.224,48.8155,2.4165,48.9022];const R=lists.rues.map(x=>x[0]);
 add('rues','pa-tout','Tout Paris','All of Paris','w',R,PB,0);
 const M=lists.metro.map(x=>x[0]);add('metro','mt-tout','Tout le réseau','Whole network','w',M,bb(M),0);
-for(const z of Z)if(!z.art)delete z.art;
 const boxes={};for(const d of ['FR-GP','FR-MQ','FR-GF','FR-RE','FR-YT']){const b=[1e9,1e9,-1e9,-1e9];for(const f of J('sortie/divisions.json').features.filter(f=>f.properties.id==d))for(const p of f.geometry.type=='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates)for(const[x,y]of p[0]){b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y)}boxes[d]=b}
 fs.writeFileSync(new URL('../app/src/data/france.json',here),JSON.stringify({spots,lists,zones:Z,boxes}));
-// silhouettes
-const my=l=>-Math.log(Math.tan(Math.PI/4+l*Math.PI/360))*180/Math.PI,sil={},DV=J('sortie/divisions.json').features.filter(f=>f.properties.g=='FRD'),W=J('sortie/monde.json').features.filter(f=>f.properties.id!='FRA');
-for(const z of Z.filter(z=>!z.art)){const[x0,,x1]=z.b,y0=my(z.b[3]),w=x1-x0,h=my(z.b[1])-y0,s=100/Math.max(w,h),mg=Math.max(w,h)*.8,path=(g)=>{let o='';for(const p of g.type=='Polygon'?[g.coordinates]:g.coordinates){const r=p[0].map(([x,y])=>[x,my(y)]);if(Math.max(...r.map(q=>q[0]))<x0-mg||Math.min(...r.map(q=>q[0]))>x1+mg||Math.max(...r.map(q=>q[1]))<y0-mg||Math.min(...r.map(q=>q[1]))>y0+h+mg)continue;let d='',a=1e9,b=1e9,c=0;for(const[x,y]of r){const X=(x-x0)*s,Y=(y-y0)*s;if(Math.hypot(X-a,Y-b)>.5){d+=(d?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1);a=X;b=Y;c++}}if(c>2)o+=d+'Z'}return o};
- const al_=z.mode=='alsace';let on='',off='';if(al_){for(const f of W)off+=path(f.geometry);for(const f of DV)if(!['FR-67','FR-68'].includes(f.properties.id))off+=path(f.geometry);for(const f of alsace.features)(z.id=='al-tout'||f.properties.id=='FR-'+z.id.slice(3))?on+=path(f.geometry):off+=path(f.geometry)}
- else for(const f of arrS){const l=LEFT.has(f.properties.a);(z.id=='pa-rd'?!l:z.id=='pa-rg'?l:z.id!='mt-ban')?on+=path(f.geometry):off+=path(f.geometry)}
- sil[z.id]={w:+(w*s).toFixed(1),h:+(h*s).toFixed(1),on,off,pts:z.mode=='metro'?z.m.filter((_,i)=>z.id=='mt-ban'||i%6==0).map(i=>[(spots[i].p[0]-x0)*s,(my(spots[i].p[1])-y0)*s].map(v=>+v.toFixed(1))):[]}}
-fs.writeFileSync(new URL('sortie/silhouettes-france.json',here),JSON.stringify(sil));
 const F=J('sortie/france.json');console.log('tailles Ko',Object.entries(F).map(([k,v])=>k+' '+(v.length/1024|0)).join(', '),'france.json',fs.statSync(new URL('../app/src/data/france.json',here)).size/1024|0);console.log(Z.map(z=>z.id+':'+z.m.length).join(' '));for(const k in lists)console.log(k,lists[k].length,lists[k].slice(0,8).map(x=>spots[x[0]].n).join(', '),'…',lists[k].slice(-4).map(x=>spots[x[0]].n).join(', '));console.log('Seine',seine.length,'anneaux',outer.length,inner.length,'métro reliés',nq,'lignes',tl.map(f=>f.properties.l+f.properties.c).join(' '));console.log('À VÉRIFIER',warn.join(' ; ')||'rien');
 
 console.log('rues sans longueur',lists.rues.map(x=>spots[x[0]]).filter(x=>!x.l).map(x=>x.n).join(', '));console.log('sans arrondissement',lists.rues.map(x=>spots[x[0]]).filter(x=>!x.a?.length).map(x=>x.n).join(', '));

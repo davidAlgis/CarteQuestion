@@ -1,5 +1,5 @@
-// Natural Earth -> monde.json, contestes.json, silhouettes
-import fs from 'fs';import {createRequire} from 'module';import {REG,MEMB} from './regions.mjs';
+// Natural Earth -> monde.json, contestes.json
+import fs from 'fs';import {createRequire} from 'module';import {MEMB} from './regions.mjs';
 const ms=createRequire(new URL('../app/package.json',import.meta.url))('mapshaper');
 const rd=f=>JSON.parse(fs.readFileSync(new URL('ne/'+f+'.geojson',import.meta.url)));
 for(const d of ['int/','sortie/','../app/src/data/'])fs.mkdirSync(new URL(d,import.meta.url),{recursive:true});
@@ -22,17 +22,5 @@ const sf=[];for(const k in SOV){const g=SOV[k]?F(k,by(...SOV[k])):[];if(SOV[k]&&
 for(const k of ['XKX','TWN','PSE'])sf.push(...base.filter(f=>f.properties.id==k));sf.push(...sah);
 o=await run('-i a.json snap -dissolve2 id -simplify weighted 18% keep-shapes -clean -o s.json format=geojson precision=0.001',{'a.json':JSON.stringify(fc(sf))});
 wr('contestes.json',o['s.json']);
-// silhouettes
-o=await run('-i a.json -filter-islands min-area=2500km2 -simplify weighted 9% keep-shapes -clean -o t.json format=geojson precision=0.05',{'a.json':JSON.stringify(W)});
-const T=o["t.json"].features.filter(f=>f.geometry);const sil={};
-const my=l=>-Math.log(Math.tan(Math.PI/4+l*Math.PI/360))*180/Math.PI;
-for(const [id,,,,b] of REG){const set=new Set(MEMB[id]);const x0=b[0],y0=my(b[3]),w=b[2]-b[0],h=my(b[1])-y0,s=100/Math.max(w,h*1.0);
- const mg=id=='monde'?99:Math.max(w,h)*.35;let on='',off='';
- for(const f of T){const P=f.geometry.type=='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;for(const p of P)for(const sh of b[2]>180?[0,360]:[0]){const r=p[0].map(([x,y])=>[x+sh,my(Math.max(-60,Math.min(82,y)))]);
-  const xs=r.map(q=>q[0]),ys=r.map(q=>q[1]);if(Math.max(...xs)<x0-mg||Math.min(...xs)>b[2]+mg||Math.max(...ys)<y0-mg||Math.min(...ys)>y0+h+mg)continue;
-  let d='',L='';for(const[x,y]of r){const t=((x-x0)*s).toFixed(1).replace('.0','')+' '+((y-y0)*s).toFixed(1).replace('.0','');if(t!=L)d+=(d?'L':'M')+t;L=t}
-  if(d.split('L').length<3)continue;if(set.has(f.properties.id))on+=d+'Z';else off+=d+'Z'}}
- sil[id]={w:+(w*s).toFixed(1),h:+(h*s).toFixed(1),on,off}}
-wr('silhouettes.json',sil);
 const ids=new Set(W.features.map(f=>f.properties.id));console.log('pays',MEMB.monde.length,'absents de la carte:',MEMB.monde.filter(x=>!ids.has(x)).join()||'aucun');
 for(const f of fs.readdirSync(new URL('int/',import.meta.url)))console.log(f,(fs.statSync(new URL('int/'+f,import.meta.url)).size/1024|0)+' Ko');

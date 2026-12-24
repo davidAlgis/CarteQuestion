@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SPOTS, LISTS, ADM, ZONES, zonesOf, CITIES, COUNTRIES, FLAGS, REGIONS, RIVERS, SOVS, currency, geo } from '../src/data';
-import { SIL } from '../src/data/silhouettes';
 import { details, nameOf } from '../src/logic/answer';
 import { progress } from '../src/logic/progress';
-import { bonus, buildGame, computeCount, questionCount, regionOpen, summary } from '../src/logic/game';
+import { bonus, buildGame, computeCount, questionCount, levelsOf, MODES, summary } from '../src/logic/game';
 import { fit, hitShape, near, px, shapes, unpx, wrap } from '../src/logic/geo';
 import { scene } from '../src/map/spec';
 import type { Diff, Mode, Pt } from '../src/types';
@@ -19,7 +18,6 @@ test('données complètes', () => {
   const rg = new Set(RIVGEO.features.filter((f) => f.geometry).map((f) => f.properties!.id));
   for (const r of RIVERS) assert.ok(rg.has(r.id) && r.n.fr && r.n.en, r.n.fr);
   for (const c of CITIES) assert.ok(c.n.fr && c.n.en && c.pop > 0, c.n.fr);
-  for (const r of [...REGIONS, ...ZONES]) assert.ok(SIL[(r as any).art ?? r.id], r.id);
 });
 test('chaque partie possible est valide et répond juste quand on touche la cible', () => {
   let n = 0;
@@ -34,7 +32,7 @@ test('chaque partie possible est valide et répond juste quand on touche la cibl
     const act = new Set(g.active);
     for (const q of g.questions) { assert.ok(q.answers.length); for (const a of q.answers) assert.ok(act.has(a), `${m} ${r.id} ${a}`); for (const l of ['fr', 'en'] as const) { assert.ok(nameOf(g.kind, q.answers[0], l)); details(g, q, l); } }
   }
-  assert.ok(n > 300, String(n));
+  assert.equal(n, MODES.length * 3 + 1);
 });
 test('toucher la position de chaque lieu le sélectionne', () => {
   const run = (m: Mode, r: string, d: Diff, list: { id: string; pt: Pt }[], z: number) => {
@@ -66,7 +64,6 @@ test('score', () => {
   assert.equal(bonus({ ok: false, seconds: 1, r: 1 }), 0); assert.equal(bonus({ ok: true, seconds: 0, r: 0 }), 100); assert.equal(bonus({ ok: true, seconds: 20, r: 1 }), 150);
   assert.ok(bonus({ ok: true, seconds: 5, r: 0.8 }) > bonus({ ok: true, seconds: 5, r: 0.1 }));
   assert.deepEqual(summary([{ ok: true, seconds: 4, r: 0 }, { ok: false, seconds: 6, r: 0 }]), { good: 1, total: 2, time: 10, bonus: 90 });
-  assert.equal(regionOpen('fleuve', 'monde'), true);
 });
 test('surbrillance et progression', () => {
   const g = buildGame('pays', 'monde', 'difficile'), sc = scene(g, COUNTRIES.map((c) => c.id));
@@ -74,9 +71,10 @@ test('surbrillance et progression', () => {
   assert.equal(n({}).length, 0); assert.deepEqual(n({ sel: 'FRA' }).map((f: any) => [f.properties.k, f.properties.t]), [['s', 'p']]);
   assert.deepEqual(n({ good: ['VAT'], bad: ['ITA'] }).map((f: any) => f.properties.k + f.properties.t), ['gp', 'gd', 'bp']);
   for (const [m, d] of [['fleuve', 'normal'], ['ville', 'normal'], ['pays', 'souverainete']] as [Mode, Diff][]) { const x = buildGame(m, 'monde', d), y = scene(x, []); for (const q of x.questions) assert.ok(JSON.parse(y.hi({ sel: q.answers[0], good: [], bad: [] })).features.length, m + q.id); }
-  const p0 = progress({}, 'pays'); assert.ok(p0.done === 0 && p0.total > 50);
-  assert.deepEqual(progress({ 'pays/asie/facile': 1, 'pays/asie/normal': 1, 'capitale/asie/facile': 1 }, 'pays'), { done: 2, total: p0.total });
-  assert.deepEqual(progress({ 'pays/asie/facile': 1 }, 'pays', 'asie', 'facile'), { done: 1, total: 1 });
+  const p0 = progress({}, 'pays'); assert.deepEqual(p0, { done: 0, total: 4 });
+  assert.deepEqual(progress({ 'pays/monde/facile': 1, 'pays/monde/normal': 1, 'pays/asie/facile': 1, 'capitale/monde/facile': 1 }, 'pays'), { done: 2, total: p0.total });
+  assert.deepEqual(progress({ 'pays/monde/facile': 1 }, 'pays', 'monde', 'facile'), { done: 1, total: 1 });
+  for (const m of MODES) { assert.equal(zonesOf(m).length, 1, m); assert.equal(levelsOf(m).includes('souverainete'), m === 'pays', m); for (const d of D) assert.equal(questionCount(m, zonesOf(m)[0].id, d) > 0, levelsOf(m).includes(d), m + d); }
 });
 test('départements, États et mélange', () => {
   const dg = new Set(geo('divisions').features.map((f) => f.properties!.id));
@@ -86,7 +84,7 @@ test('départements, États et mélange', () => {
   const bad = ADM.filter((a) => g.active.includes(a.id) && h(a.pt, 8, a.g) !== a.id).map((a) => a.id); assert.deepEqual(bad, []);
   assert.equal(h([-3.5, 48.2], 6, 'FRR'), 'FR-BRE'); assert.equal(h([-4, 48.3], 6, 'FRD'), 'FR-29');
   assert.ok(new Set(buildGame('mix', 'mx-tout', 'facile').questions.map((q) => q.g)).size >= 4);
-  assert.ok(buildGame('mix', 'mx-tout', 'facile').questions.every((q) => q.box)); assert.ok(buildGame('mix', 'mx-de', 'facile').questions.every((q) => !q.box));
+  assert.ok(buildGame('mix', 'mx-tout', 'facile').questions.every((q) => q.box));
   const d = buildGame('dept', 'fr-metro', 'difficile'), hd = scene(d, []).hit; assert.equal(hd([2.35, 48.86], 8, 'FRD'), 'FR-75'); assert.equal(d.questions.length, 50);
 });
 test('mode France', () => {

@@ -17,4 +17,4 @@ export type Spot = { n: string; p: Pt; d?: string; h?: number; s?: 1 | 2; a?: nu
 /** Groupes de divisions : États, Länder, provinces, régions et départements. */
 export type Group = 'US' | 'DE' | 'AU' | 'CA' | 'FRR' | 'FRD' | 'EN' | 'IT' | 'ES';
 export type Adm = { id: string; g: Group; n: L10n; cap?: L10n; no?: string; up?: string; pop: number; area: number; pt: Pt; small?: boolean; r: number };
-export type Zone = Region & { mode: Mode; art?: string; land?: string[] };
+export type Zone = Region & { mode: Mode; land?: string[] };
