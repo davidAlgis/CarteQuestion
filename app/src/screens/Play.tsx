@@ -30,7 +30,7 @@ export function Play({ mode, reg, diff, code }: { mode: Mode | 'melange'; reg: s
     if (d && typeof d === 'object') return { run: makeRun(d.mode, d.level, {}, d.picks, d.seed, d.legs), foe: d.foe, shared: true };
     return { run: makeRun(mode, diff, saved.col, chosen(saved)), foe: undefined, shared: false };
   }, []);
-  const pad = { t: ins.top + 78, b: ins.bottom + 170, s: 14 };
+  const pad = { t: ins.top + 78, b: ins.bottom + 206, s: 14 };
 
   const [i, setI] = useState(0);
   const [sel, setSel] = useState<string | null>(null);
@@ -98,7 +98,7 @@ export function Play({ mode, reg, diff, code }: { mode: Mode | 'melange'; reg: s
 
   const marks = useMemo(() => ({ sel, good: ans ? q.answers : [], bad: ans && !ans.ok && ans.hit ? [ans.hit] : [] }), [ans, q, sel]);
   const label = useMemo(() => (ans ? { pt: pointOf(game.kind, ans.right), text: nameOf(game.kind, ans.right, lang), ok: ans.ok } : null), [ans, lang]);
-  // Première touche : le lieu s'allume. Seconde touche sur le même lieu : la réponse est validée.
+  // Première touche : le lieu s'allume. Seconde touche sur le même lieu, ou bouton « Valider » : la réponse est donnée.
   const tap = useRef<(id: string | null, at: Pt) => void>(() => {});
   tap.current = (id, pt) => {
     if (ans || halt) return;
@@ -136,11 +136,15 @@ export function Play({ mode, reg, diff, code }: { mode: Mode | 'melange'; reg: s
           <Pop key={i + (ans ? 'a' : 'q')} from={ans ? 10 : 40}>
             {ans ? <Reveal ans={ans} game={game} q={q} run={!halt} fresh={ans.ok && game.diff !== 'souverainete' && !isFound(saved.col[game.mode], q.id)} onNext={next} /> : (
               <View style={s.card}>
-                {sel ? <Jolt k={1} kind="bump" key={sel}><T style={{ textAlign: 'center', fontFamily: F.mid, fontSize: 15 }}>{t.confirm}</T></Jolt> : <T style={[st.soft, { textAlign: 'center', fontSize: 15 }]}>{q.g ? t.askAdm[q.g] : t.ask[game.mode]}</T>}
-                <View style={{ minHeight: 62, justifyContent: 'center', marginVertical: 4 }}>
+                <T style={[st.soft, { textAlign: 'center', fontSize: 15 }]}>{q.g ? t.askAdm[q.g] : t.ask[game.mode]}</T>
+                <View style={{ minHeight: 54, justifyContent: 'center', marginVertical: 2 }}>
                   {q.flag ? <Flag id={q.flag} h={72} /> : <T style={[st.h2, { fontSize: 29, textAlign: 'center' }]} lines={2} fit>{q.label[lang].replace(/-/g, '-\u200b')}</T>}
                 </View>
                 <TimeBar run={!halt} used={used} onEnd={late} />
+                {/* Toujours présent, pour que la fiche ne change pas de hauteur sous le doigt. */}
+                <Press label={t.confirm} disabled={!sel} color={sel ? C.gold : C.cream} edge={sel ? C.orange : C.shadow} onPress={() => { if (sel && !halt) answer(sel, at.current); }} radius={16} style={{ marginTop: 8 }} inner={s.ok}>
+                  {sel ? <Icon g="check" size={20} /> : null}<T style={st.h3}>{sel ? t.confirm : t.pickMap}</T>
+                </Press>
               </View>
             )}
           </Pop>
@@ -250,6 +254,7 @@ const s = StyleSheet.create({
   round: { width: 50, height: 48, alignItems: 'center', justifyContent: 'center' },
   bottom: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
   card: { backgroundColor: C.paper, borderRadius: 24, padding: 14, borderWidth: 3, borderColor: C.ink },
+  ok: { height: 44, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   time: { flex: 1, height: 14, borderRadius: 8, backgroundColor: C.cream, overflow: 'hidden' },
   veil: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   btn: { height: 50, alignItems: 'center', justifyContent: 'center' },

@@ -56,8 +56,9 @@ function reach(g: Game, q: Question): [number, number] {
   if (g.mode === 'metro') return [0.7, 1.6];
   if (g.mode === 'alsace' || g.mode === 'lbville') return [6, 14];
   if (g.mode === 'usville') return [120, 300];
+  if (g.mode === 'jpville') return [40, 110];
   if (g.kind === 'spot') return [35, 80];
-  if (g.kind === 'adm') return { FRD: [30, 90], FRR: [50, 150], EN: [40, 120], DE: [40, 120], IT: [40, 120], ES: [50, 150], LB: [5, 15] }[adm.get(q.answers[0])!.g as 'FRD'] as [number, number] ?? [100, 350];
+  if (g.kind === 'adm') return { FRD: [30, 90], FRR: [50, 150], EN: [40, 120], DE: [40, 120], IT: [40, 120], ES: [50, 150], LB: [5, 15], JP: [40, 120] }[adm.get(q.answers[0])!.g as 'FRD'] as [number, number] ?? [100, 350];
   return g.kind === 'river' ? [120, 350] : g.kind === 'city' ? [250, 600] : [120, 400];
 }
 /** Mesure une erreur : `hit` est le lieu choisi, `tap` l'endroit touché. */

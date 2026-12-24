@@ -3,12 +3,12 @@ import { ADM, BOXES, CITIES, LISTS, OVERSEAS, SPOTS, COUNTRIES, CURRENCIES, REGI
 import type { Diff, Entry, Folder, Group, Kind, Region, L10n, Mode, Pt } from '../types';
 import { EMPTY, isFound, since, toReview, type Mem } from './collection';
 
-export const MODES: Mode[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'dept', 'usa', 'mix', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro', 'lbreg', 'lbville', 'usville'];
+export const MODES: Mode[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'dept', 'usa', 'mix', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro', 'lbreg', 'lbville', 'usville', 'jppref', 'jpville'];
 /** Sous-modes rangés dans un dossier du menu. */
-export const FOLDERS: Record<Folder, Mode[]> = { france: ['dept', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro'], us: ['usa', 'usville'], liban: ['lbreg', 'lbville'] };
+export const FOLDERS: Record<Folder, Mode[]> = { france: ['dept', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro'], us: ['usa', 'usville'], liban: ['lbreg', 'lbville'], japon: ['jppref', 'jpville'] };
 export const isFolder = (e: string): e is Folder => e in FOLDERS;
 export const folderOf = (m: string) => (Object.keys(FOLDERS) as Folder[]).find((f) => FOLDERS[f].includes(m as Mode));
-export const MENU: Entry[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'france', 'us', 'mix', 'liban', 'melange'];
+export const MENU: Entry[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'france', 'us', 'mix', 'liban', 'japon', 'melange'];
 export const DIFFS: Diff[] = ['facile', 'normal', 'difficile', 'souverainete'];
 export const SECONDS = 20;
 /** Questions par partie. */
@@ -33,14 +33,14 @@ const FAR: Region['b'] = [-75, -32, 70, 32];
 
 function items(mode: Mode, reg: string, diff: Diff): { kind: Kind; all: Item[]; active: string[] } {
   const members = new Set(regions.get(reg)!.m);
-  if (mode === 'dept' || mode === 'usa' || mode === 'mix' || mode === 'lbreg') {
+  if (mode === 'dept' || mode === 'usa' || mode === 'mix' || mode === 'lbreg' || mode === 'jppref') {
     const l = diff === 'souverainete' ? [] : ADM.filter((a) => members.has(a.id));
     const mixed = l.some((a) => a.g !== l[0].g);
     return { kind: 'adm', active: l.map((a) => a.id), all: l.map((a) => ({ id: a.id, label: a.n, answers: [a.id], r: a.r, g: a.g, box: mode === 'dept' ? (OVERSEAS[a.id] ? FAR : undefined) : mixed ? BOXES[a.g] : undefined, ct: mode === 'mix' ? a.g : undefined })) };
   }
   const list = LISTS[mode];
   if (list) {
-    const far = mode === 'sspref' || mode === 'villefr' || mode === 'usville';
+    const far = mode === 'sspref' || mode === 'villefr' || mode === 'usville' || mode === 'jpville';
     const l = diff === 'souverainete' ? [] : list.filter(([id]) => members.has(id));
     return { kind: mode === 'rues' ? 'street' : 'spot', active: [], all: l.map(([id, r]) => ({ id, label: { fr: SPOTS[id].n, en: SPOTS[id].e ?? SPOTS[id].n }, answers: [id], r, box: !OVERSEAS[SPOTS[id].d!] ? undefined : far ? OVERSEAS[SPOTS[id].d!] : FAR, p: SPOTS[id].p, co: far || mode === 'lbville' ? SPOTS[id].d : undefined })) };
   }
@@ -194,16 +194,16 @@ export function pickRamp(mode: Mode, reg: string, sov: boolean, ts: number[], me
 /** Tous les lieux d'un mode, dans un ordre qui ne dépend que des données. */
 export const idsOf = (mode: Mode, reg: string, sov: boolean): string[] => items(mode, reg, sov ? 'souverainete' : 'facile').all.map((x) => x.id).sort();
 
-/** Met en place la carte et les questions de lieux déjà choisis. */
-export function layGame(mode: Mode, reg: string, diff: Diff, ids: string[], rnd = Math.random): Game {
+/** Met en place la carte et les questions de lieux déjà choisis, avec au plus `max` points ou tracés affichés. */
+export function layGame(mode: Mode, reg: string, diff: Diff, ids: string[], rnd = Math.random, max = SHOWN): Game {
   const { kind, all, active } = items(mode, reg, diff), byId = new Map(all.map((x) => [x.id, x])), kept = ids.map((id) => byId.get(id)!);
   const strip = ({ p: _p, co: _co, ct: _ct, ...q }: Item): Question => q;
   let shown = active;
   if (!active.length) {
     // Les autres lieux affichés sont des leurres, tirés au sort et jamais collés à une réponse ni du même nom.
-    const on = [...kept], own = new Set(ids), names = new Set(on.map((x) => x.label.fr)), close = gap(mode, reg), full = mode === 'pref';
+    const on = [...kept], own = new Set(ids), names = new Set(on.map((x) => x.label.fr)), close = gap(mode, reg), full = mode === 'pref' && max >= SHOWN;
     for (const x of shuffle(all, rnd)) {
-      if (!full && on.length >= SHOWN) break;
+      if (!full && on.length >= max) break;
       if (own.has(x.id) || (!full && x.p && names.has(x.label.fr)) || on.some((o) => close(o, x))) continue;
       on.push(x); names.add(x.label.fr);
     }

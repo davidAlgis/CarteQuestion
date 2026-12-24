@@ -3,7 +3,7 @@ import { ADM, CITIES, COUNTRIES, geo, GEOTXT, region, SOVS, SPOTS } from '../dat
 import type { Game } from '../logic/game';
 import { hitDot, hitLine, hitShape, lines, shapes, type Dot, type View } from '../logic/geo';
 import { C, mix } from '../theme';
-import type { Group, Pt, Zone } from '../types';
+import type { Group, Mode, Pt, Zone } from '../types';
 
 export type Marks = { sel: string | null; good: string[]; bad: string[] };
 export type LayerDef = { id: string; source: string; type: 'fill' | 'line' | 'circle'; paint: Record<string, any>; layout?: Record<string, any>; filter?: any; minzoom?: number };
@@ -16,7 +16,9 @@ export type MapProps = {
   onTap: (id: string | null, at: Pt) => void;
 };
 
-const OWNER: Record<Group, string> = { US: 'USA', DE: 'DEU', AU: 'AUS', CA: 'CAN', FRR: 'FRA', FRD: 'FRA', EN: '', IT: 'ITA', ES: 'ESP', LB: 'LBN' };
+const OWNER: Record<Group, string> = { US: 'USA', DE: 'DEU', AU: 'AUS', CA: 'CAN', FRR: 'FRA', FRD: 'FRA', EN: '', IT: 'ITA', ES: 'ESP', LB: 'LBN', JP: 'JPN' };
+/** Villes d'un pays découpé, hors de France. */
+const TOWNS: Partial<Record<Mode, Group>> = { usville: 'US', jpville: 'JP' };
 const dots = (l: Dot[]) => JSON.stringify({ type: 'FeatureCollection', features: l.map((d) => ({ type: 'Feature', properties: { id: d.id }, geometry: { type: 'Point', coordinates: d.pt } })) });
 const only = (fc: FeatureCollection, ids: Set<string>): FeatureCollection => ({ ...fc, features: fc.features.filter((f) => ids.has(f.properties!.id)) });
 const isIn = (ids: string[]) => ['in', ['get', 'id'], ['literal', ids]];
@@ -36,14 +38,14 @@ export function scene(game: Game, land: string[], guides = false) {
   let hit: (tap: Pt, z: number, group?: Group) => string | null;
   let fc: FeatureCollection | null = null, pts: Dot[] = [];
   let hide: string[] = [];
-  const spot = kind === 'spot' || kind === 'street', { mode } = game, city = mode === 'rues' || mode === 'metro', liban = mode === 'lbreg' || mode === 'lbville';
+  const spot = kind === 'spot' || kind === 'street', { mode } = game, city = mode === 'rues' || mode === 'metro', liban = mode === 'lbreg' || mode === 'lbville', away = TOWNS[mode];
   /** Niveau de détail des sources fines, et zoom maximal autorisé. */
-  const detail: Record<string, number> = {}, maxZoom = city ? 16 : mode === 'usville' ? 10 : spot || liban ? 12 : 9;
+  const detail: Record<string, number> = {}, maxZoom = city ? 16 : away || mode === 'jppref' ? 10 : spot || liban ? 12 : 9;
   // Petites cartes : un fond bien plus fourni (forêts, bâti, rail, routes secondaires).
   const close = guides && (city || liban || mode === 'alsace');
   if (liban) { hide = ['LBN']; sources[spot ? 'base' : 'adm'] = GEOTXT.liban; detail[spot ? 'base' : 'adm'] = 11; if (close) { sources.local = GEOTXT.localliban; detail.local = 12; } }
   if (spot) {
-    if (!liban) { hide = [mode === 'usville' ? 'USA' : 'FRA']; sources.adm = GEOTXT.divisions; }
+    if (!liban) { hide = [away ? OWNER[away] : 'FRA']; sources.adm = GEOTXT.divisions; }
     if (mode === 'alsace') { sources.base = GEOTXT.alsace; detail.base = 11; }
     if (city) { sources.base = GEOTXT.paris; detail.base = 14; }
     // Placé ici, car sur téléphone les couches s'empilent dans l'ordre des sources : les parcs passent sous les rues.
@@ -93,7 +95,7 @@ export function scene(game: Game, land: string[], guides = false) {
     pts = CITIES.filter((c) => act.has(c.id)).map((c) => ({ id: c.id, pt: c.pt }));
     hit = (t, z) => hitDot(t, z, pts, 32)?.id ?? null;
   }
-  const local = (spot && mode !== 'usville') || mode === 'dept';
+  const local = (spot && !away) || mode === 'dept';
   if (guides && !close) { sources.guides = local ? GEOTXT.reperesfr : GEOTXT.reperes; detail.guides = local ? 9 : 7; }
   if (pts.length) sources.dots = dots(pts);
 
@@ -101,11 +103,13 @@ export function scene(game: Game, land: string[], guides = false) {
   // Vue « collection » : les lieux trouvés passent en vert, sans source supplémentaire.
   const got = game.found ? isIn(game.found) : null, lit = <X,>(yes: X, no: X): any => (got ? ['case', got, yes, no] : no);
   const dim = mix(C.sky, C.shadow, 0.38), round = { 'line-cap': 'round', 'line-join': 'round' };
+  /** Frontières : épaisseur vue de loin, puis de près. */
+  const edge = (a: number, b: number) => ['interpolate', ['linear'], ['zoom'], 1, a, 5, b];
   const L: LayerDef[] = [
     { id: 'off', source: 'world', type: 'fill', filter: off, paint: { 'fill-color': dim, 'fill-antialias': false } },
-    { id: 'offl', source: 'world', type: 'line', filter: off, paint: { 'line-color': mix(dim, C.paper, 0.35), 'line-width': 0.6 } },
+    { id: 'offl', source: 'world', type: 'line', filter: off, layout: round, paint: { 'line-color': mix(dim, C.paper, 0.35), 'line-width': edge(0.7, 1.3) } },
     { id: 'on', source: 'world', type: 'fill', filter: on, paint: { 'fill-color': poly ? lit(C.green, C.cream) : C.cream, 'fill-antialias': false } },
-    { id: 'onl', source: 'world', type: 'line', filter: on, paint: { 'line-color': mix(C.cream, poly ? C.ink : C.shadow, 0.75), 'line-width': poly ? 0.9 : 0.6 } },
+    { id: 'onl', source: 'world', type: 'line', filter: on, layout: round, paint: { 'line-color': mix(C.cream, poly ? C.ink : C.shadow, poly ? 0.75 : 0.9), 'line-width': poly ? edge(1.3, 2.4) : edge(1.1, 2) } },
   ];
   /** Fond détaillé des petites cartes. */
   const finely = () => {
@@ -126,19 +130,19 @@ export function scene(game: Game, land: string[], guides = false) {
   // Le contour fin du Liban ne colle pas à la carte du monde : une bande sombre comble l'écart le long de la frontière.
   if (liban) L.push({ id: 'gap', source: spot ? 'base' : 'adm', type: 'line', filter: ['==', ['get', 't'], 'bord'], layout: round, paint: { 'line-color': dim, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 7, 8, 12, 256] } });
   if (spot) {
-    const frd = ['==', ['get', 'g'], mode === 'usville' ? 'US' : 'FRD'], is = (x: string) => ['==', ['get', 't'], x];
+    const frd = ['==', ['get', 'g'], away ?? 'FRD'], is = (x: string) => ['==', ['get', 't'], x];
     const near = mode === 'metro' ? ['FR-75', 'FR-77', 'FR-78', 'FR-91', 'FR-92', 'FR-93', 'FR-94', 'FR-95'] : (region.get(game.region) as Zone).land ?? [];
     const own = mode === 'alsace' ? ['FR-67', 'FR-68'] : [], bright = isIn(near);
     if (sources.adm) L.push(
       { id: 'fo', source: 'adm', type: 'fill', filter: ['all', frd, ['!', isIn([...near, ...own])]], paint: { 'fill-color': dim, 'fill-antialias': false } },
-      { id: 'fol', source: 'adm', type: 'line', filter: ['all', frd, ['!', isIn([...near, ...own])]], paint: { 'line-color': mix(dim, C.paper, 0.35), 'line-width': 0.6 } },
+      { id: 'fol', source: 'adm', type: 'line', filter: ['all', frd, ['!', isIn([...near, ...own])]], layout: round, paint: { 'line-color': mix(dim, C.paper, 0.35), 'line-width': 1.2 } },
       { id: 'fi', source: 'adm', type: 'fill', filter: ['all', frd, bright], paint: { 'fill-color': mode === 'metro' ? mix(C.cream, C.shadow, 0.16) : C.cream, 'fill-antialias': false } },
-      { id: 'fil', source: 'adm', type: 'line', filter: ['all', frd, bright], paint: { 'line-color': mix(C.cream, C.shadow, 0.75), 'line-width': 0.8 } });
+      { id: 'fil', source: 'adm', type: 'line', filter: ['all', frd, bright], layout: round, paint: { 'line-color': mix(C.cream, C.shadow, 0.85), 'line-width': edge(1.1, 1.8) } });
     // Le contour fin de l'Alsace ne colle pas au pixel près à la carte du monde : on bouche les interstices.
     if (own.length) L.push({ id: 'gap', source: 'adm', type: 'line', filter: isIn(own), layout: round, paint: { 'line-color': dim, 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 7, 10, 12, 320] } });
     if (sources.base) L.push(
       { id: 'ba', source: 'base', type: 'fill', filter: is('land'), paint: { 'fill-color': C.cream, 'fill-antialias': false } },
-      { id: 'bal', source: 'base', type: 'line', filter: is('land'), paint: { 'line-color': mix(C.cream, C.shadow, city ? 0.45 : 0.8), 'line-width': city ? 0.8 : 1.2 } });
+      { id: 'bal', source: 'base', type: 'line', filter: is('land'), layout: round, paint: { 'line-color': mix(C.cream, C.shadow, city ? 0.6 : 0.9), 'line-width': city ? 1.6 : 2 } });
     if (close) finely();
     if (sources.trame) L.push({ id: 'tr', source: 'trame', type: 'line', paint: { 'line-color': mix(C.cream, C.shadow, 0.3), 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 15, 3] } });
     if (city) L.push({ id: 'eau', source: 'base', type: 'fill', filter: is('eau'), paint: { 'fill-color': mode === 'metro' ? mix(C.sky, C.cream, 0.55) : C.sky, 'fill-antialias': false } });
@@ -149,13 +153,13 @@ export function scene(game: Game, land: string[], guides = false) {
     const both = groups.includes('FRR') && groups.includes('FRD'), thin = both ? ['all', play, ['!=', ['get', 'g'], 'FRR']] : play;
     L.push(
       { id: 'admo', source: 'adm', type: 'fill', filter: ['all', shown, ['!', play]], paint: { 'fill-color': dim, 'fill-antialias': false } },
-      { id: 'admol', source: 'adm', type: 'line', filter: ['all', shown, ['!', play]], paint: { 'line-color': mix(dim, C.paper, 0.35), 'line-width': 0.6 } },
+      { id: 'admol', source: 'adm', type: 'line', filter: ['all', shown, ['!', play]], layout: round, paint: { 'line-color': mix(dim, C.paper, 0.35), 'line-width': edge(0.7, 1.3) } },
       { id: 'adm', source: 'adm', type: 'fill', filter: thin, paint: { 'fill-color': lit(C.green, C.cream), 'fill-antialias': false } },
-      { id: 'adml', source: 'adm', type: 'line', filter: thin, paint: { 'line-color': mix(C.cream, C.ink, both ? 0.6 : 0.75), 'line-width': 0.9 } });
+      { id: 'adml', source: 'adm', type: 'line', filter: thin, layout: round, paint: { 'line-color': mix(C.cream, C.ink, both ? 0.6 : 0.75), 'line-width': both ? edge(0.9, 1.5) : edge(1.3, 2.4) } });
     // Fond détaillé sous les frontières des districts, qui doivent rester nettes.
-    if (liban && close) { const edge = L.pop()!; finely(); L.push(edge); }
+    if (liban && close) { const top = L.pop()!; finely(); L.push(top); }
     if (both && got) L.push({ id: 'admf', source: 'adm', type: 'fill', filter: ['all', ['==', ['get', 'g'], 'FRR'], got], paint: { 'fill-color': C.green, 'fill-opacity': 0.35 } });
-    if (both) L.push({ id: 'admr', source: 'adm', type: 'line', filter: ['==', ['get', 'g'], 'FRR'], paint: { 'line-color': C.ink, 'line-width': 1.8 } });
+    if (both) L.push({ id: 'admr', source: 'adm', type: 'line', filter: ['==', ['get', 'g'], 'FRR'], layout: round, paint: { 'line-color': C.ink, 'line-width': edge(1.8, 3.2) } });
   }
   if (sources.guides) {
     // Repères : discrets, sous les lieux à trouver. Pas de rivières quand ce sont elles qu'on cherche.
@@ -171,7 +175,7 @@ export function scene(game: Game, land: string[], guides = false) {
   }
   if (sources.sov) L.push(
     { id: 'sov', source: 'sov', type: 'fill', paint: { 'fill-color': C.gold, 'fill-antialias': false } },
-    { id: 'sovl', source: 'sov', type: 'line', paint: { 'line-color': C.ink, 'line-width': 1.1 } });
+    { id: 'sovl', source: 'sov', type: 'line', layout: round, paint: { 'line-color': C.ink, 'line-width': edge(1.4, 2.2) } });
   if (sources.rivers) L.push(
     { id: 'rivc', source: 'rivers', type: 'line', filter: isIn(game.active), layout: round, paint: { 'line-color': C.paper, 'line-width': 5.5 } },
     { id: 'riv', source: 'rivers', type: 'line', filter: isIn(game.active), layout: round, paint: { 'line-color': lit(C.green, C.teal), 'line-width': lit(4.5, got ? 2 : 3) } });
@@ -179,7 +183,7 @@ export function scene(game: Game, land: string[], guides = false) {
   const t = (x: string) => ['==', ['get', 't'], x], tone = ['match', ['get', 'k'], 'g', C.green, 'b', C.red, kind === 'sov' || line ? C.orange : C.gold];
   if (fc && !line) L.push(
     { id: 'hp', source: 'hi', type: 'fill', filter: t('p'), paint: { 'fill-color': tone, 'fill-antialias': false } },
-    { id: 'hpl', source: 'hi', type: 'line', filter: t('p'), layout: { 'line-join': 'round' }, paint: { 'line-color': C.ink, 'line-width': 2 } });
+    { id: 'hpl', source: 'hi', type: 'line', filter: t('p'), layout: { 'line-join': 'round' }, paint: { 'line-color': C.ink, 'line-width': 3 } });
   if (line) L.push(
     { id: 'hlc', source: 'hi', type: 'line', filter: t('l'), layout: round, paint: { 'line-color': C.ink, 'line-width': 9 } },
     { id: 'hl', source: 'hi', type: 'line', filter: t('l'), layout: round, paint: { 'line-color': tone, 'line-width': 6 } });

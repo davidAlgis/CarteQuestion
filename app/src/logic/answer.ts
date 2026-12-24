@@ -21,6 +21,9 @@ export function details(g: Game, q: Question, l: Lang): { flag?: string; facts: 
     else if (s.d && adm.get(s.d)!.g === 'US') {
       if (s.s) f.push([t.status, t.stateCapital]);
       f.push([t.state, adm.get(s.d)!.n[l]], [t.pop, `${num(s.h!, l)} ${t.hab}`]);
+    } else if (s.d && adm.get(s.d)!.g === 'JP') {
+      if (s.s) f.push([t.status, t.prefSeat]);
+      f.push([t.jpPref, adm.get(s.d)!.n[l]], [t.region, adm.get(s.d)!.isle![l]], [t.pop, `${num(s.h!, l)} ${t.hab}`]);
     } else if (s.d) {
       const d = adm.get(s.d)!;
       if (s.s) f.push([t.status, s.s === 1 ? t.prefecture : t.subprefecture]);
@@ -35,7 +38,8 @@ export function details(g: Game, q: Question, l: Lang): { flag?: string; facts: 
     const a = adm.get(id)!, f: [string, string][] = [];
     if (g.mode === 'mix') f.push([t.country, t.admCountry[a.g]]);
     if (a.no) f.push([t.number, a.no]);
-    if (a.cap) f.push([a.g === 'FRD' ? t.prefecture : a.gov ? t.seat : t.capital, a.cap[l]]);
+    if (a.cap) f.push([a.g === 'FRD' ? t.prefecture : a.gov || a.isle ? t.seat : t.capital, a.cap[l]]);
+    if (a.isle) f.push([t.region, a.isle[l]]);
     if (a.gov) f.push([t.governorate, a.gov[l]]);
     if (a.up) f.push([t.region, adm.get(a.up)!.n[l]]);
     if (a.pop) f.push([t.pop, `${num(a.pop, l)} ${t.hab}`]);

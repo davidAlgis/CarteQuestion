@@ -1,7 +1,7 @@
 export type Lang = 'fr' | 'en';
-export type Mode = 'drapeau' | 'capitale' | 'pays' | 'fleuve' | 'devise' | 'ville' | 'dept' | 'usa' | 'mix' | 'pref' | 'sspref' | 'villefr' | 'alsace' | 'rues' | 'metro' | 'lbreg' | 'lbville' | 'usville';
+export type Mode = 'drapeau' | 'capitale' | 'pays' | 'fleuve' | 'devise' | 'ville' | 'dept' | 'usa' | 'mix' | 'pref' | 'sspref' | 'villefr' | 'alsace' | 'rues' | 'metro' | 'lbreg' | 'lbville' | 'usville' | 'jppref' | 'jpville';
 /** Dossiers de sous-modes. */
-export type Folder = 'france' | 'us' | 'liban';
+export type Folder = 'france' | 'us' | 'liban' | 'japon';
 /** Entrées du menu : un mode, ou un dossier de sous-modes. */
 export type Entry = Mode | Folder | 'melange';
 /** Ce qu'on peut cocher dans le Grand mélange. */
@@ -21,6 +21,6 @@ export type Kind = 'poly' | 'sov' | 'river' | 'city' | 'adm' | 'spot' | 'street'
 /** Lieu du mode France : commune (c…), station (m…), rue (r…) ou ville du Liban (l…). */
 export type Spot = { n: string; /** Nom anglais, s'il est différent. */ e?: string; p: Pt; d?: string; h?: number; s?: 1 | 2; a?: number[]; l?: number; m?: string[] };
 /** Groupes de divisions : États, Länder, provinces, régions et départements. */
-export type Group = 'US' | 'DE' | 'AU' | 'CA' | 'FRR' | 'FRD' | 'EN' | 'IT' | 'ES' | 'LB';
-export type Adm = { id: string; g: Group; n: L10n; cap?: L10n; no?: string; up?: string; /** Gouvernorat, au Liban. */ gov?: L10n; pop: number; area: number; pt: Pt; small?: boolean; r: number };
+export type Group = 'US' | 'DE' | 'AU' | 'CA' | 'FRR' | 'FRD' | 'EN' | 'IT' | 'ES' | 'LB' | 'JP';
+export type Adm = { id: string; g: Group; n: L10n; cap?: L10n; no?: string; up?: string; /** Gouvernorat, au Liban. */ gov?: L10n; /** Grande région, au Japon. */ isle?: L10n; pop: number; area: number; pt: Pt; small?: boolean; r: number };
 export type Zone = Region & { mode: Mode; land?: string[] };

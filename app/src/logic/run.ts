@@ -2,7 +2,7 @@ import { zonesOf } from '../data';
 import type { Saved } from '../store';
 import type { Diff, Level, Mode, Pick } from '../types';
 import { EMPTY, learn, type Mem } from './collection';
-import { layGame, MODES, pickIds, pickRamp, type Game, type Question } from './game';
+import { layGame, MODES, pickIds, pickRamp, SHOWN, type Game, type Question } from './game';
 
 /** Une question et la carte qui va avec. Tant que `leg` ne change pas, la carte reste la même. */
 export type Step = { game: Game; q: Question; leg: number };
@@ -17,7 +17,7 @@ export const MIXED = 10;
 /** Tout ce qu'on peut mélanger. */
 export const PICKS: Pick[] = [...MODES, 'souverainete'];
 /** Modes à cocher soi-même dans le Grand mélange. */
-export const OPT_IN: Pick[] = ['lbreg', 'lbville'];
+export const OPT_IN: Pick[] = ['lbreg', 'lbville', 'jppref', 'jpville'];
 /** Modes cochés par le joueur. */
 export const chosen = (s: Saved) => PICKS.filter((p) => (OPT_IN.includes(p) ? !!s.on?.includes(p) : !s.off?.includes(p)));
 /** Ce qu'il faut enregistrer pour une sélection. */
@@ -29,9 +29,11 @@ const ramp = (i: number): Diff => (i < 10 ? 'facile' : i < 30 ? 'normal' : 'diff
 /** Difficulté de la question i, de 0 à 1 : elle monte à chaque question, jusqu'au maximum à la 40e en Arcade. Le quiz de 10 questions s'arrête aux deux tiers. */
 const level01 = (i: number, arcade: boolean) => Math.min(1, i / (arcade ? 40 : 13));
 /** Dans un mélange, difficulté à partir de laquelle un mode entre en jeu : les lieux contestés ou les stations de métro ne tombent pas au début. */
-export const ENTRY: Record<Pick, number> = { pays: 0, drapeau: 0, capitale: 0, ville: 0, devise: 0.1, fleuve: 0.1, villefr: 0.1, usa: 0.2, usville: 0.15, pref: 0.2, dept: 0.25, mix: 0.35, rues: 0.35, metro: 0.4, alsace: 0.4, lbville: 0.35, lbreg: 0.4, sspref: 0.45, souverainete: 0.6 };
+export const ENTRY: Record<Pick, number> = { pays: 0, drapeau: 0, capitale: 0, ville: 0, devise: 0.1, fleuve: 0.1, villefr: 0.1, usa: 0.2, usville: 0.15, pref: 0.2, dept: 0.25, mix: 0.35, rues: 0.35, metro: 0.4, alsace: 0.4, lbville: 0.35, lbreg: 0.4, jpville: 0.3, jppref: 0.35, sspref: 0.45, souverainete: 0.6 };
 /** Questions posées sur une même carte en Arcade. */
-const legSize = (i: number) => (i < 10 ? 10 : i < 25 ? 15 : 25);
+const legSize = (i: number) => (i < 10 ? 5 : i < 20 ? 10 : i < 35 ? 15 : 25);
+/** Points affichés en Arcade à partir de la question i : 20 au départ, 100 à la 40e. */
+export const shownAt = (i: number) => Math.min(SHOWN, 20 + 2 * i);
 export const modeOf = (p: Pick): Mode => (p === 'souverainete' ? 'pays' : p);
 export const pickOf = (mode: Mode, level: Level): Pick => (level === 'souverainete' ? level : mode);
 
@@ -72,7 +74,7 @@ export function makeRun(mode: Mode | 'melange', level: Level, mine: Saved['col']
   };
   const more = () => {
     const k = legs.length, leg = given[k] ?? choose(rng(seed, 2 * k)), m = modeOf(leg.pick);
-    const game = layGame(m, zonesOf(m)[0].id, diffAt(leg.pick), leg.ids, rng(seed, 2 * k + 1));
+    const game = layGame(m, zonesOf(m)[0].id, diffAt(leg.pick), leg.ids, rng(seed, 2 * k + 1), arcade ? shownAt(steps.length) : SHOWN);
     legs.push(leg);
     for (const q of game.questions) { steps.push({ game, q, leg: k }); asked.add(leg.pick + q.id); if (mixed) { lately.push(...(q.answers.length < 4 ? q.answers : [])); lately.splice(0, lately.length - 25); } }
     mem = learn(mem, leg.ids.map((id): [string, boolean] => [id, true])).mem;

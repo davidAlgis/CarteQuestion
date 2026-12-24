@@ -68,6 +68,15 @@ export function ModeArt({ m, size = 92 }: { m: Entry; size?: number }) {
       {m === 'lbville' && <G {...ink}>
         <Path d="M50 92C28 66 18 52 18 36a32 32 0 0164 0c0 16-10 30-32 56z" fill={C.red} /><Circle cx="50" cy="37" r="23" fill={C.paper} /><Path d="M50 18L58 29 55 29 64 38 60 38 68 48H32L40 38 36 38 45 29 42 29z" fill={C.fern} strokeWidth={2.400} /><Path d="M50 48V55" strokeWidth={5} />
       </G>}
+      {m === 'japon' && <G {...ink}>
+        <Path d="M10 18H90V82H10z" fill={C.paper} /><Circle cx="50" cy="50" r="19" fill={C.red} />
+      </G>}
+      {m === 'jppref' && <G {...ink}>
+        <Path d="M66 8L90 20 82 34 66 30 58 20z" fill={C.sky} /><Path d="M66 38L78 40 74 56 64 62 58 52z" fill={C.gold} /><Path d="M58 52L64 62 54 72 38 74 40 62z" fill={C.coral} /><Path d="M40 62L38 74 20 78 18 68z" fill={C.green} /><Path d="M12 74L22 82 18 94 8 90z" fill={C.paper} /><Path d="M30 82L44 80 42 88 32 90z" fill={C.gold} />
+      </G>}
+      {m === 'jpville' && <G {...ink}>
+        <Path d="M8 88H92" /><Path d="M24 88V30H34V88zM66 88V30H76V88z" fill={C.red} /><Path d="M18 42H82V51H18z" fill={C.red} /><Path d="M8 14C30 21 70 21 92 14L88 30H12z" fill={C.coral} /><Path d="M45 30H55V42H45z" fill={C.gold} />
+      </G>}
       {m === 'mix' && <G {...ink}>
         <Path d="M12 12H48V24c10-6 16 14 0 10V48H36c6-10-14-16-10 0H12z" fill={C.coral} /><Path d="M48 12H88V48H76c6 10-14 16-10 0H48V34c16 4 10-16 0-10z" fill={C.gold} /><Path d="M12 48H26c-4-16 16-10 10 0H48V62c-10-6-16 14 0 10V88H12z" fill={C.green} /><Path d="M48 48H66c-4 16 16 10 10 0H88V88H48V72c-16 4-10-16 0-10z" fill={C.sky} />
       </G>}

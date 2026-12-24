@@ -7,10 +7,10 @@ import { MIXED, modeOf, PICKS, pickOf, type Leg, type Plan } from './run';
 /**
  * Code d'une partie : graine, questions et score à battre, serrés en base 64 pour tenir dans un lien.
  * En cas de changement de format, augmenter FORMAT : les anciens codes seront refusés proprement.
- * L'Arcade a son propre numéro : la suite des questions vient de la graine, donc de la façon de les tirer (2 depuis la 1.7.0).
- * Le mélange aussi : il dépend de la liste des modes (3 depuis le Liban).
+ * L'Arcade a son propre numéro : la suite des questions et les points affichés viennent de la graine (4 depuis la 1.8.0).
+ * Le quiz du mélange aussi : il dépend de la liste des modes (3 depuis le Liban).
  */
-const FORMAT = { fixe: 1, arcade: 2, melange: 3 }, formatOf = (m: Mode | 'melange', l: Level) => (m === 'melange' ? FORMAT.melange : l === 'arcade' ? FORMAT.arcade : FORMAT.fixe), AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const FORMAT = { fixe: 1, quiz: 3, arcade: 4 }, formatOf = (m: Mode | 'melange', l: Level) => (l === 'arcade' ? FORMAT.arcade : m === 'melange' ? FORMAT.quiz : FORMAT.fixe), AB = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const LEVELS: Level[] = [...DIFFS, 'arcade', 'quiz'], /** L'ordre compte : un nouveau mode s'ajoute à la fin, pour que les anciens liens restent lisibles. */
   ALL: (Mode | 'melange')[] = [...MODES.slice(0, 15), 'melange', ...MODES.slice(15)];
 const MAX_LEGS = 127, MAX_IDS = 63;

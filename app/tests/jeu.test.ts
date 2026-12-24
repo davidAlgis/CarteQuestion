@@ -9,7 +9,7 @@ import { fit, hitShape, near, px, shapes, unpx, wrap } from '../src/logic/geo';
 import { scene } from '../src/map/spec';
 import type { Diff, Mode, Pt } from '../src/types';
 const WORLD = geo('monde'), SOVGEO = geo('contestes'), RIVGEO = geo('fleuves');
-const M: Mode[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'dept', 'usa', 'mix', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro', 'lbreg', 'lbville', 'usville'], D: Diff[] = ['facile', 'normal', 'difficile', 'souverainete'];
+const M: Mode[] = ['drapeau', 'capitale', 'pays', 'fleuve', 'devise', 'ville', 'dept', 'usa', 'mix', 'pref', 'sspref', 'villefr', 'alsace', 'rues', 'metro', 'lbreg', 'lbville', 'usville', 'jppref', 'jpville'], D: Diff[] = ['facile', 'normal', 'difficile', 'souverainete'];
 
 test('données complètes', () => {
   assert.equal(COUNTRIES.length, 195);
@@ -152,7 +152,7 @@ test('carte de collection', () => {
 
 // --- 1.5.0 : proximité, Arcade, Grand mélange, repères
 import { closeness, neighbours } from '../src/logic/proximity';
-import { choice, chosen, LIVES, makeRun, MIXED, OPT_IN, PICKS } from '../src/logic/run';
+import { choice, chosen, shownAt, LIVES, makeRun, MIXED, OPT_IN, PICKS } from '../src/logic/run';
 import { bonus as pts15, buildGame as build15, MODES as MODES15 } from '../src/logic/game';
 import { zonesOf as zones15 } from '../src/data';
 import { scene as scene15 } from '../src/map/spec';
@@ -287,7 +287,7 @@ test('Grand mélange : les lieux contestés et les modes difficiles arrivent plu
 });
 test('partage : les anciens liens d’Arcade sont refusés, les autres marchent toujours', () => {
   const a = encode(makeRun('pays', 'arcade', {}).plan()), f = encode(makeRun('pays', 'facile', {}).plan());
-  assert.equal('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'.indexOf(a[0]) >> 2, 2); assert.equal('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'.indexOf(f[0]) >> 2, 1);
+  assert.equal('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'.indexOf(a[0]) >> 2, 4); assert.equal('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'.indexOf(f[0]) >> 2, 1);
   assert.equal(typeof decode('FgOds-3zlAYCgDIAEYCUUYrg6mrbQM-FPA0az'), 'object', 'lien créé avec la 1.6.0');
 });
 
@@ -306,9 +306,32 @@ test('villes des États-Unis : dans le bon État', () => {
   assert.deepEqual(off, []);
   assert.equal(new Set(LISTS.usville!.map(([id]) => SPOTS[id].n)).size, LISTS.usville!.length, 'homonymes');
 });
-test('Grand mélange : le Liban est décoché par défaut', () => {
+test('Grand mélange : le Liban et le Japon sont décochés par défaut', () => {
   const s: any = { best: {}, col: {} };
-  assert.deepEqual(OPT_IN, ['lbreg', 'lbville']); assert.deepEqual(chosen(s), PICKS.filter((p) => !OPT_IN.includes(p)));
+  assert.deepEqual(OPT_IN, ['lbreg', 'lbville', 'jppref', 'jpville']); assert.deepEqual(chosen(s), PICKS.filter((p) => !OPT_IN.includes(p)));
   assert.deepEqual(chosen({ ...s, off: ['pays'] }), PICKS.filter((p) => p !== 'pays' && !OPT_IN.includes(p)));
   assert.deepEqual(chosen({ ...s, ...choice(PICKS) }), PICKS); assert.deepEqual(chosen({ ...s, ...choice(['lbville']) }), ['lbville']); assert.deepEqual(chosen({ ...s, ...choice([]) }), []);
+});
+
+test('Arcade : peu de points au début, puis de plus en plus', () => {
+  assert.equal(shownAt(0), 20); assert.equal(shownAt(40), 100);
+  for (const m of ['ville', 'fleuve', 'villefr', 'pref', 'sspref', 'alsace', 'rues', 'metro', 'lbville', 'usville', 'jpville'] as Mode[]) {
+    const run = makeRun(m, 'arcade', {}), l = [0, 5, 10, 20, 35, 60].map((i) => run.at(i).game.active.length);
+    assert.ok(l[0] <= 20 && l[0] >= 12, `${m} ${l}`); assert.ok(l[5] > 2 * l[0], `${m} ${l}`);
+    for (let i = 0; i < 40; i++) { const { game, q } = run.at(i); assert.ok(q.answers.every((a) => game.active.includes(a))); }
+  }
+  assert.equal(makeRun('ville', 'normal', {}).at(0).game.active.length, 100);
+});
+
+test('Japon : préfectures et villes au bon endroit', () => {
+  const jp = ADM.filter((a) => a.g === 'JP'), g = buildGame('jppref', 'jp-pref', 'difficile'), h = scene(g, []).hit;
+  assert.equal(jp.length, 47); assert.equal(g.active.length, 47);
+  assert.deepEqual(jp.filter((a) => h(a.pt, 9, 'JP') !== a.id || !a.n.fr || !a.n.en || !a.cap || !a.isle || !(a.pop > 4e5) || !(a.area > 1500)).map((a) => a.id), []);
+  assert.ok(neighbours('adm', 'JP-13', 'JP-14')); assert.ok(!neighbours('adm', 'JP-13', 'JP-01'));
+  const l = LISTS.jpville!; assert.ok(l.length > 200); assert.equal(SPOTS[l[0][0]].n, 'Tokyo');
+  assert.equal(l.filter(([id]) => SPOTS[id].s === 1).length, 46);
+  assert.deepEqual(l.filter(([id]) => h(SPOTS[id].p, 10, 'JP') !== SPOTS[id].d && closeness(g, { ...g.questions[0], answers: [SPOTS[id].d!] }, 'x', SPOTS[id].p).km > 6).map(([id]) => SPOTS[id].n), []);
+  assert.equal(new Set(l.map(([id]) => SPOTS[id].n)).size, l.length, 'homonymes');
+  assert.ok([...l.map(([id]) => SPOTS[id].n + (SPOTS[id].e ?? '')), ...jp.map((a) => a.n.fr + a.cap!.fr + a.isle!.fr)].every((n) => !/[^\x20-\x7eéèêïôç’'-]/.test(n)), 'lettres absentes de la police');
+  for (const m of ['jppref', 'jpville'] as Mode[]) { const y = buildGame(m, zonesOf(m)[0].id, 'normal'), v = scene(y, [], true); assert.ok(v.layers.every((x) => v.sources[x.source])); for (const q of y.questions) assert.ok(details(y, q, 'fr').facts.length >= 3); }
 });

@@ -10,14 +10,14 @@ export const SOVS: Sov[] = g.sovs;
 export const country = new Map(COUNTRIES.map((c) => [c.id, c]));
 export const currency = new Map(CURRENCIES.map((c) => [c.id, c]));
 const d = require('./divisions.json');
-const lb = require('./liban.json'), us = require('./usa.json');
-export const ADM: Adm[] = [...d.adm, ...lb.adm];
+const lb = require('./liban.json'), us = require('./usa.json'), jp = require('./japon.json');
+export const ADM: Adm[] = [...d.adm, ...lb.adm, ...jp.adm];
 const f = require('./france.json');
-export const SPOTS: Record<string, Spot> = { ...f.spots, ...lb.spots, ...us.spots };
-/** Lieux de chaque sous-mode de France ou du Liban, du plus connu au moins connu : [identifiant, rareté]. */
-export const LISTS: Partial<Record<Mode, [string, number][]>> = { ...f.lists, ...lb.lists, ...us.lists };
-export const OVERSEAS: Record<string, Region['b']> = { ...f.boxes, ...us.boxes };
-export const ZONES: Zone[] = [...d.zones, ...f.zones, ...lb.zones, ...us.zones];
+export const SPOTS: Record<string, Spot> = { ...f.spots, ...lb.spots, ...us.spots, ...jp.spots };
+/** Lieux de chaque sous-mode de France, du Liban, des États-Unis ou du Japon, du plus connu au moins connu : [identifiant, rareté]. */
+export const LISTS: Partial<Record<Mode, [string, number][]>> = { ...f.lists, ...lb.lists, ...us.lists, ...jp.lists };
+export const OVERSEAS: Record<string, Region['b']> = { ...f.boxes, ...us.boxes, ...jp.boxes };
+export const ZONES: Zone[] = [...d.zones, ...f.zones, ...lb.zones, ...us.zones, ...jp.zones];
 /** Cadrage de chaque pays découpé, utilisé quand une partie mélange plusieurs pays. */
 export const BOXES: Record<Adm['g'], Region['b']> = d.boxes;
 export const region = new Map<string, Region>([...REGIONS, ...ZONES].map((r) => [r.id, r]));
